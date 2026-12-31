@@ -1,0 +1,25 @@
+# 构建产物
+/app/build/
+/app/dist/
+/app/assets/
+*.apk
+*.aab
+*.idsig
+__pycache__/
+
+# 签名密钥不属于源码, 不要放进仓库
+*.keystore
+*.jks
+*.p12
+*.pem
+
+# 本机环境
+local.properties
+.env
+
+# 编辑器与系统
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

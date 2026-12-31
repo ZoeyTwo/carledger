@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>车辆账本</title>
+<style>
+/* ---------- 车辆账本 · 六套主题 ----------
+   每套主题是一副完整的外貌: 自己的底色与材质、字体气质、线条语言、强调色, 不是换颜色。
+   主题自带浅色或深色(脚本按主题设置 data-theme), 不跟随系统。
+   强调色(--green, 沿用旧变量名)只放在数据上: 电量数字、柱状图、进度条。
+
+   账页 ledger      浅  米白纸面, 宋体数字, 墨色表格线, 数据用墨蓝
+   石面 stone       浅  哑光浅石, 圆润的石板靠阴影浮起, 没有边线
+   仪表 instrument  深  纯黑, 大而细的数字, 靠明暗分层, 一处仪表绿
+   凭条 receipt     深  暖黑纸带, 等宽数字, 虚线分隔, 锯齿边, 只有一种墨色
+   玻璃 glass       深  冷蓝黑底, 半透明面板, 边缘高光, 只有真正的浮层才模糊
+   金属 metal       深  暗铜色拉丝面板, 小圆角, 暖色数字 */
+
+/* ===== 与主题无关的公共变量 ===== */
+:root {
+  --f-ui:-apple-system,"PingFang SC","HarmonyOS Sans SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+  --sb:env(safe-area-inset-top,0px); --nb:env(safe-area-inset-bottom,0px);
+  --nav-h:56px; --tap:44px;
+  --move:.2s; --ease:cubic-bezier(.2,.7,.2,1);
+  /* 脚本直接引用的变量名 */
+  --amber:var(--warn); --red:var(--neg); --bar-sel:var(--green); --green-soft:var(--active); --red-soft:var(--neg-bg);
+}
+
+/* 每套主题都要定义同一组变量:
+   --page 页面底色(可以是材质)  --bg0 纯色底  --bg1 顶栏底  --card-bg 卡片(可以是材质)  --card-solid 卡片的纯色版(描边用)
+   --card2 卡片里再嵌一层  --card-line 卡片边线  --rule 分隔线(线条语言)  --line 其它细线
+   --green 数据色  --pos/--neg/--warn 状态色  --r 卡片圆角  --r-in 卡片内小件的圆角  --hero 合计数字字号  --hero-w 合计数字字重
+   --shadow 卡片阴影与边缘高光  --f-num 数字字体  --sheet-bg 浮层底  --sheet-r 浮层圆角  --blur 浮层模糊  --blur-top 顶栏与底栏模糊 */
+
+/* ---------- 账页: 米白纸面, 宋体数字, 墨色表格线 ---------- */
+html[data-skin="ledger"] {
+  --page:#F6F3EC; --bg0:#F6F3EC; --bg1:#F6F3EC;
+  --card-bg:#FFFDF8; --card-solid:#FFFDF8; --card2:#EFE9DC; --card-line:#D3CBB8; --inset-line:#D3CBB8;
+  --rule:1px solid var(--line); --line:#DCD5C5; --line2:#1F1B16;
+  --txt:#1F1B16; --muted:#6A6153; --muted2:#7D7365;
+  --chip-bg:#ECE7DA; --chip-ok-txt:var(--txt); --on-accent:#ffffff;
+  --track:#E3DDCF; --axis:#DCD5C5; --active:#EAE4D7; --nav-bg:#F6F3EC; --mask:rgba(31,27,22,.45);
+  --toast-bg:#1F1B16; --toast-txt:#F6F3EC; --bar-dim:#D3CBB9; --btn-off-bg:#EAE4D7; --btn-off-txt:#7D7365;
+  --input-ph:#A2988A;
+  --pos:#1B6B3A; --neg:#B3261E; --warn:#8A4500; --pos-bg:#E3F3E9; --neg-bg:#FBE7E4; --warn-bg:#FBEFDC;
+  --green:#2F4A8A;
+  --r:3px; --r-in:2px; --hero:28px; --hero-w:600; --shadow:none; --f-num:serif;
+  --sheet-bg:#F6F3EC; --sheet-r:12px; --blur:none; --blur-top:none;
+  --white-card:var(--card2); --white-txt:var(--txt); --white-muted:var(--muted);
+  color-scheme:light;
+}
+
+/* ---------- 石面: 哑光浅石, 石板靠阴影浮起 ---------- */
+html[data-skin="stone"] {
+  --page:#E6E3DB;
+  --bg0:#E6E3DB; --bg1:#E6E3DB;
+  --card-bg:#F3F1EB; --card-solid:#F3F1EB; --card2:#E9E6DE; --card-line:#F3F1EB; --inset-line:#D2CDC1;
+  --rule:1px solid #DDD9CF; --line:#D6D2C8;
+  --txt:#2B2925; --muted:#64605A; --muted2:#76716A;
+  --chip-bg:#E1DED5; --chip-ok-txt:var(--txt); --on-accent:#ffffff;
+  --track:#DCD8CE; --axis:#D2CEC4; --active:#DAD6CB; --nav-bg:#E6E3DB; --mask:rgba(43,41,37,.45);
+  --toast-bg:#2B2925; --toast-txt:#F3F1EB; --bar-dim:#CFCCC2; --btn-off-bg:#DFDBD1; --btn-off-txt:#76716A;
+  --input-ph:#9A958B;
+  --pos:#2F6B3C; --neg:#B3261E; --warn:#8A4500; --pos-bg:#E3F1E6; --neg-bg:#F9E5E2; --warn-bg:#F8ECD8;
+  --green:#52702D;
+  --r:18px; --r-in:12px; --hero:30px; --hero-w:600; --f-num:var(--f-ui);
+  --shadow:inset 0 1px 0 rgba(255,255,255,.75), 0 10px 22px -10px rgba(62,56,42,.28);
+  --sheet-bg:#EDEBE4; --sheet-r:22px; --blur:none; --blur-top:none;
+  --white-card:var(--card2); --white-txt:var(--txt); --white-muted:var(--muted);
+    --line2:#2B2925;
+color-scheme:light;
+}
+
+/* ---------- 仪表: 纯黑, 大而细的数字, 靠明暗分层 ---------- */
+html[data-skin="instrument"] {
+  --page:#000000; --bg0:#000000; --bg1:#000000;
+  --card-bg:#0F0F10; --card-solid:#0F0F10; --card2:#1A1A1B; --card-line:transparent; --inset-line:transparent;
+  --rule:1px solid #000000; --line:#1C1C1E;
+  --txt:#F2F2F2; --muted:#9C9C9F; --muted2:#7C7C81;
+  --chip-bg:#1A1A1B; --chip-ok-txt:var(--txt); --on-accent:#000000;
+  --track:#242426; --axis:#1E1E20; --active:#1C1C1E; --nav-bg:#000000; --mask:rgba(0,0,0,.72);
+  --toast-bg:#F2F2F2; --toast-txt:#000000; --bar-dim:#2C2C2F; --btn-off-bg:#141415; --btn-off-txt:#7C7C81;
+  --input-ph:#6A6A6F;
+  --pos:#4CE07A; --neg:#FF6B6B; --warn:#F5B84A; --pos-bg:#0E2A17; --neg-bg:#331414; --warn-bg:#33260E;
+  --green:#4CE07A;
+  --r:6px; --r-in:4px; --hero:32px; --hero-w:300; --shadow:none; --f-num:var(--f-ui);
+  --sheet-bg:#0A0A0B; --sheet-r:14px; --blur:none; --blur-top:none;
+  --white-card:var(--card2); --white-txt:var(--txt); --white-muted:var(--muted);
+    --line2:#F2F2F2;
+color-scheme:dark;
+}
+
+/* ---------- 凭条: 暖黑纸带, 等宽数字, 虚线分隔 ---------- */
+html[data-skin="receipt"] {
+  --page:#141210; --bg0:#141210; --bg1:#141210;
+  --card-bg:#1D1A16; --card-solid:#1D1A16; --card2:#27231E; --card-line:transparent; --inset-line:transparent;
+  --rule:1px dashed #4A443A; --line:#4A443A;
+  --txt:#F1E9DC; --muted:#ADA291; --muted2:#8C8375;
+  --chip-bg:#2A2620; --chip-ok-txt:var(--txt); --on-accent:#141210;
+  --track:#2E2A24; --axis:#3C362D; --active:#2A2620; --nav-bg:#141210; --mask:rgba(10,9,7,.72);
+  --toast-bg:#F1E9DC; --toast-txt:#141210; --bar-dim:#36302A; --btn-off-bg:#221F1A; --btn-off-txt:#8C8375;
+  --input-ph:#70685B;
+  --pos:#7BD389; --neg:#FF8A80; --warn:#F2C14E; --pos-bg:#17261A; --neg-bg:#33201D; --warn-bg:#332914;
+  --green:#F1E9DC;
+  --r:0px; --r-in:0px; --hero:26px; --hero-w:700; --shadow:none; --f-num:monospace;
+  --sheet-bg:#141210; --sheet-r:0px; --blur:none; --blur-top:none;
+  --white-card:var(--card2); --white-txt:var(--txt); --white-muted:var(--muted);
+    --line2:#F1E9DC;
+color-scheme:dark;
+}
+
+/* ---------- 玻璃: 冷蓝黑底, 半透明面板, 边缘高光 ---------- */
+html[data-skin="glass"] {
+  --page:#0C1117; --bg0:#0C1117; --bg1:rgba(12,17,23,.82);
+  --card-bg:rgba(255,255,255,.075); --card-solid:#171E27; --card2:rgba(255,255,255,.06); --card-line:rgba(255,255,255,.09); --inset-line:rgba(255,255,255,.09);
+  --rule:1px solid rgba(255,255,255,.07); --line:rgba(255,255,255,.09);
+  --txt:#E8EEF6; --muted:#A5B2C1; --muted2:#8795A5;
+  --chip-bg:rgba(255,255,255,.08); --chip-ok-txt:var(--txt); --on-accent:#06121C;
+  --track:rgba(255,255,255,.1); --axis:rgba(255,255,255,.08); --active:rgba(255,255,255,.12); --nav-bg:rgba(12,17,23,.8);
+  --mask:rgba(3,7,12,.62);
+  --toast-bg:rgba(28,38,50,.94); --toast-txt:#E8EEF6; --bar-dim:rgba(255,255,255,.16); --btn-off-bg:rgba(255,255,255,.06);
+  --btn-off-txt:#8795A5; --input-ph:#707E8D;
+  --pos:#5FD9A0; --neg:#FF7A85; --warn:#F5C451;
+  --pos-bg:rgba(95,217,160,.14); --neg-bg:rgba(255,122,133,.14); --warn-bg:rgba(245,196,81,.14);
+  --green:#6CC8FF;
+  --r:18px; --r-in:12px; --hero:32px; --hero-w:500; --f-num:var(--f-ui);
+  --shadow:inset 0 1px 0 rgba(255,255,255,.1);
+  --sheet-bg:rgba(20,28,38,.95); --sheet-r:22px; --blur:blur(24px); --blur-top:blur(18px);
+  --white-card:var(--card2); --white-txt:var(--txt); --white-muted:var(--muted);
+    --line2:#E8EEF6;
+color-scheme:dark;
+}
+
+/* ---------- 金属: 暗铜色拉丝面板, 小圆角, 暖色数字 ---------- */
+html[data-skin="metal"] {
+  --page:#17120D; --bg0:#17120D; --bg1:#17120D;
+  --card-bg:linear-gradient(180deg, #271F17, #1C1611); --card-solid:#1F1913; --card2:#2A2119; --card-line:#3E3225; --inset-line:#352B20;  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+  --rule:1px solid #352B20; --line:#3E3225;
+  --txt:#F2E7D8; --muted:#B5A48D; --muted2:#91826B;
+  --chip-bg:#2C2319; --chip-ok-txt:var(--txt); --on-accent:#1B1510;
+  --track:#342A1E; --axis:#3A2F22; --active:#32281C; --nav-bg:#17120D; --mask:rgba(10,7,4,.72);
+  --toast-bg:#F2E7D8; --toast-txt:#17120D; --bar-dim:#3E3326; --btn-off-bg:#221B14; --btn-off-txt:#91826B;
+  --input-ph:#7C6E5A;
+  --pos:#8FD07A; --neg:#FF8A6B; --warn:#F2C14E; --pos-bg:#24301A; --neg-bg:#3A1F17; --warn-bg:#3A2E12;
+  --green:#F0A94A;
+  --r:3px; --r-in:2px; --hero:32px; --hero-w:600; --f-num:var(--f-ui);
+  --shadow:inset 0 1px 0 rgba(255,214,160,.14);
+  --sheet-bg:#1D1712; --sheet-r:6px; --blur:none; --blur-top:none;
+  --white-card:var(--card2); --white-txt:var(--txt); --white-muted:var(--muted);
+    --line2:#F0A94A;
+color-scheme:dark;
+}
+
+
+/* ===== 公共组件: 布局与尺寸固定, 颜色/圆角/线条/字体全部取自当前主题 ===== */
+* { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+html,body { height:100%; }
+::-webkit-scrollbar { width:3px; height:3px; }
+::-webkit-scrollbar-thumb { background:var(--axis); border-radius:3px; }
+::-webkit-scrollbar-track { background:transparent; }
+body {
+  background:var(--bg0); color:var(--txt);
+  font:14px/1.5 var(--f-ui);
+  -webkit-font-smoothing:antialiased; overscroll-behavior-y:contain;
+}
+.num { font-variant-numeric:tabular-nums; font-feature-settings:"tnum"; }
+button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; min-height:var(--tap); }
+:focus-visible { outline:2px solid var(--txt); outline-offset:2px; }
+/* 动效只做反馈(按压、切换、选中), 只动 transform 与 opacity */
+@media (prefers-reduced-motion:reduce) { * { transition:none!important; animation:none!important; } }
+
+/* 卡片、石板、面板: 各主题在后面各自改写 */
+.card, .hero, .tile, .day, .empty, .acct, .pick, .pernav, .pickmo button, .iconbtn, .seg button, .swatch, .skin-opt {
+  background:var(--card-bg); border:1px solid var(--card-line);
+}
+
+/* ---------- 顶栏: 车名就是标题 ---------- */
+header.top {
+  position:sticky; top:0; z-index:20; padding:calc(var(--sb) + 12px) 16px 10px;
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  background:var(--bg1);
+}
+.top h1 { font-size:20px; font-weight:600; line-height:1.25; letter-spacing:-.01em; }
+.top .sub { font-size:12px; color:var(--muted); margin-top:2px; }
+.iconbtn {
+  width:var(--tap); height:var(--tap); border-radius:50%; display:grid; place-items:center; flex:none;
+  transition:transform .12s ease, background-color var(--move) ease;
+}
+.iconbtn svg { width:20px; height:20px; stroke:var(--txt); fill:none; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+.iconbtn:active { transform:scale(.92); background:var(--active); }
+.iconbtn.spin svg { animation:spin .9s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+#refreshing { display:none; position:fixed; top:calc(var(--sb) + 64px); left:50%; transform:translateX(-50%); z-index:35;
+  padding:6px 14px; border-radius:6px; background:var(--toast-bg); color:var(--toast-txt); font-size:12.5px; box-shadow:0 6px 20px rgba(0,0,0,.25); }  /* taste-skill-ignore: 提示条是真正的浮层 */
+#refreshing.show { display:block; }
+
+/* ---------- 页面 ---------- */
+main { padding:0 16px calc(var(--nav-h) + var(--nb) + 24px); }
+.page { display:none; }
+.page.active { display:block; animation:page-in var(--move) var(--ease) both; }
+@keyframes page-in { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+.sec-title { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:24px 2px 10px; font-size:14px; font-weight:600; }
+.sec-title small { font-size:12px; font-weight:400; color:var(--muted); white-space:nowrap; }
+.sec-title.hide { display:none; }
+#pg-data > .sec-title:first-child, #pg-home > .sec-title:first-of-type { margin-top:20px; }
+
+/* ---------- 三个合计数: 一块, 用主题的线条分隔 ---------- */
+.hero { display:grid; grid-template-columns:repeat(3,1fr); border-radius:var(--r); margin-top:12px; overflow:hidden; }
+.hero .cell { padding:14px 8px 12px; text-align:center; min-width:0; }
+.hero .cell + .cell { border-left:var(--rule); }
+.hero .v { font-family:var(--f-num); font-size:var(--hero); font-weight:var(--hero-w); line-height:1.15; letter-spacing:-.02em; white-space:nowrap; }
+.hero .v.g { color:var(--green); }
+.hero .v em { font-style:normal; font-family:var(--f-ui); font-size:13px; font-weight:400; color:var(--muted); margin-left:2px; letter-spacing:0; }
+.hero .v.g em { color:var(--muted); }
+.hero .k { font-size:12px; color:var(--muted); margin-top:4px; white-space:nowrap; }
+
+/* ---------- 四格 (胎压 / 环境): 数字在上、名称在下, 铺满整行 ---------- */
+.grid4 { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; }
+.grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; }
+.wcell { padding:10px 4px 9px 12px; text-align:left; border-radius:var(--r-in); }
+.wcell .v { font-family:var(--f-num); font-size:18px; font-weight:600; line-height:1.2; color:var(--white-txt); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.wcell .v em { font-style:normal; font-family:var(--f-ui); font-size:12px; font-weight:400; color:var(--white-muted); margin-left:1px; }
+.wcell .k { font-size:12px; color:var(--white-muted); margin-top:3px; }
+
+/* ---------- 卡片 ---------- */
+.card { border-radius:var(--r); padding:16px; box-shadow:var(--shadow); /* taste-skill-ignore: 石面石板/玻璃/金属面板的材质; 账页、仪表、凭条里 --shadow 为 none */ }
+.card.light { background:var(--card2); border:0; box-shadow:none; color:var(--white-txt); padding:10px 8px; }
+.card.light .kv span, .card.light .k { color:var(--white-muted); }
+.card-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+.card-head h2 { font-size:14px; font-weight:600; }
+.kv { display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:10px 0; border-bottom:var(--rule); font-size:14px; }
+.kv:last-child { border-bottom:0; }
+.kv span { color:var(--muted); }
+.kv b { font-weight:500; text-align:right; font-variant-numeric:tabular-nums; }
+.kv b:empty { display:none; }
+/* 还没有数值时显示的短横(脚本给文字正好是 "--" 的元素加 .missing): 灰色、正常字重 */
+.missing { color:var(--muted2) !important; font-weight:400 !important; }
+
+/* ---------- 状态标记: 浅底深字的小胶囊 ---------- */
+.chip { font-size:12px; padding:2px 9px; border-radius:999px; background:var(--chip-bg); color:var(--muted); white-space:nowrap; font-weight:500; }
+.chip.ok { background:var(--pos-bg); color:var(--pos); }
+.chip.warn { background:var(--warn-bg); color:var(--warn); }
+.chip.bad { background:var(--neg-bg); color:var(--neg); }
+
+/* ---------- 四格状态(门窗锁) ---------- */
+.tiles { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+/* 充电枪接上时多出第 5 格(容器带 n5): 3 + 2 两行铺满, 文字不折行。WebView 103 不支持 :has(), 所以数量由脚本标在容器上 */
+.tiles.n5 { grid-template-columns:repeat(6,1fr); }
+.tiles.n5 > .tile:nth-child(-n+3) { grid-column:span 2; }
+.tiles.n5 > .tile:nth-child(n+4) { grid-column:span 3; }
+.tile { border-radius:var(--r); padding:12px 4px 10px; text-align:center; box-shadow:var(--shadow); /* taste-skill-ignore: 石面石板/玻璃/金属面板的材质; 账页、仪表、凭条里 --shadow 为 none */ }
+.tile svg { width:20px; height:20px; fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+.tile.ok svg { stroke:var(--txt); }
+.tile.bad { border-color:var(--neg); }
+.tile.bad svg { stroke:var(--neg); }
+.tile.bad .t { color:var(--neg); font-weight:600; }
+.tile .t { font-size:12px; color:var(--muted); margin-top:6px; }
+
+/* ---------- 进度条 ---------- */
+.bar { height:6px; border-radius:99px; background:var(--track); overflow:hidden; margin:12px 0 8px; }
+.bar i { display:block; height:100%; border-radius:99px; background:var(--green); transition:width .3s ease; }
+.scale { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); }
+
+/* ---------- 键值行 / 记录 ---------- */
+.row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 0; border-bottom:var(--rule); }
+.row:last-child { border-bottom:0; }
+.row .l { min-width:0; flex:1; }
+.row .t1 { font-size:14px; }
+.row .t2 { font-size:12px; color:var(--muted); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.row .r { text-align:right; flex:none; white-space:nowrap; }
+.row .r b { font-weight:600; font-size:15px; }
+.row .r small { font-size:12px; color:var(--muted); margin-left:3px; }
+
+.day { border-radius:var(--r); padding:0 12px; margin-bottom:10px; box-shadow:var(--shadow); /* taste-skill-ignore: 石面石板/玻璃/金属面板的材质; 账页、仪表、凭条里 --shadow 为 none */ }
+.day-head { display:flex; justify-content:space-between; align-items:baseline; padding:11px 0 2px; }
+.day-head b { font-size:13px; font-weight:600; }
+.day-head span { font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+.ev { display:flex; align-items:center; gap:8px; padding:11px 0; }
+.ev + .ev { border-top:var(--rule); }
+.ev .time { flex:none; white-space:nowrap; font-size:13px; font-variant-numeric:tabular-nums; }
+.ev .time i { font-style:normal; color:var(--muted2); padding:0 3px; }
+/* 中间一栏(时长/均速/能耗), 三行。行宽按 "能耗 00.0 kWh/100km" 留足; 实在放不下时折行, 不裁字 */
+.ev .meta { flex:1; min-width:0; font-size:12px; line-height:1.5; color:var(--muted); }
+.ev .meta span { display:block; }
+.ev .meta b { font-weight:500; color:var(--txt); }
+.ev .val { flex:none; min-width:74px; text-align:right; font-variant-numeric:tabular-nums; }
+.ev .val b { font-size:16px; font-weight:600; }
+.ev .val small { font-size:12px; color:var(--muted); margin-left:2px; }
+.ev .val em { display:block; font-style:normal; font-size:12px; color:var(--muted); }
+.tag { display:inline-block; font-size:12px; padding:0 8px; border-radius:999px; background:var(--chip-bg); color:var(--muted); margin-right:8px; }
+/* 没有记录 / 还在同步: 保留在卡片里, 一句话, 不加插图 */
+.empty { border-radius:var(--r); text-align:center; color:var(--muted); font-size:13px; padding:18px 12px; line-height:1.7; margin-top:8px; box-shadow:var(--shadow); /* taste-skill-ignore: 石面石板/玻璃/金属面板的材质; 账页、仪表、凭条里 --shadow 为 none */ }
+.empty strong { display:block; color:var(--txt); font-size:14px; margin-bottom:4px; font-weight:600; }
+
+/* ---------- 分段控件 ---------- */
+.seg { display:flex; gap:6px; margin:12px 0 10px; }
+.seg button { flex:1; border-radius:var(--r-in); color:var(--muted); font-size:13px; }
+.seg button.on { background:var(--active); color:var(--txt); font-weight:600; border-color:transparent; }
+
+/* ---------- 下拉刷新 ---------- */
+.pulldown { position:relative; }
+.pulldown .pull-hint { position:absolute; left:0; right:0; top:-52px; height:52px; display:flex; align-items:center; justify-content:center;
+  font-size:12.5px; color:var(--muted); pointer-events:none; }
+.pulltrack { touch-action:pan-y; }
+
+/* ---------- 期间选择(行程 / 充电页) ---------- */
+.perbar { display:flex; align-items:center; gap:8px; margin:12px 0 0; }
+.perbar .seg { flex:none; display:flex; position:relative; margin:0; background:var(--chip-bg); border:0; border-radius:var(--r-in); padding:2px; }
+.perbar .seg::before { content:''; position:absolute; top:2px; bottom:2px; left:2px; width:calc(50% - 2px); border-radius:var(--r-in);
+  background:var(--card-solid); transition:transform var(--move) var(--ease); }
+.perbar .seg[data-on="year"]::before { transform:translateX(100%); }
+.perbar .seg button { position:relative; z-index:1; flex:none; min-height:36px; padding:0 14px; border:0; background:none; color:var(--muted); font-size:13px; transition:color var(--move) ease; }
+.perbar .seg button.on { background:none; color:var(--txt); font-weight:600; }
+.pernav { flex:1; min-width:0; display:flex; align-items:center; border-radius:var(--r-in); }
+.pernav .ptitle { flex:1; display:flex; align-items:center; justify-content:center; gap:5px; min-height:42px; font-size:15px; font-weight:600; color:var(--txt); white-space:nowrap; font-variant-numeric:tabular-nums; }
+.pernav .ptitle svg { width:14px; height:14px; stroke:var(--muted); fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.pernav .pbtn { flex:none; width:42px; height:42px; min-height:42px; display:grid; place-items:center; color:var(--muted); border-radius:var(--r-in); }
+.pernav .pbtn svg { width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.pernav .pbtn:disabled { opacity:.3; }
+.pernav .pbtn:active:not(:disabled) { background:var(--active); color:var(--txt); }
+
+/* 月份选择器 */
+.pickyr { display:flex; gap:8px; overflow-x:auto; margin:4px 0 14px; padding-bottom:2px; scrollbar-width:none; }
+.pickyr::-webkit-scrollbar { display:none; }
+.pickyr button { flex:none; min-height:36px; padding:0 16px; border-radius:var(--r-in); background:var(--chip-bg); color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
+.pickyr button.on { background:var(--txt); color:var(--bg0); font-weight:600; }
+.pickmo { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.pickmo button { min-height:52px; border-radius:var(--r-in); font-size:14px; color:var(--txt); transition:background-color var(--move) ease, border-color var(--move) ease; }
+.pickmo button small { display:block; font-size:12px; font-weight:400; color:var(--muted); margin-top:1px; }
+.pickmo button.none { color:var(--muted); }
+.pickmo button.cur { background:var(--active); border-color:var(--txt); font-weight:600; }
+
+/* ---------- 图表 ---------- */
+.chart { width:100%; height:auto; display:block; }
+.chart .axis { stroke:var(--axis); stroke-width:1; }
+.chart text { fill:var(--muted); font-size:10.5px; font-variant-numeric:tabular-nums; font-family:var(--f-ui); }
+/* 选中的柱子是数据色原色(--bar-sel), 其它柱子是同一个颜色加 55% 不透明度(.bar-rest)。
+   用 fill-opacity 而不是 color-mix: 手机的 WebView 是 103, 不支持 color-mix */
+.chart rect { transition:fill var(--move) ease, fill-opacity var(--move) ease; }
+.chart rect.bar-rest { fill:var(--green); fill-opacity:.55; }
+.chart .axis.base { stroke:var(--muted2); }               /* 基线比网格线略重 */
+.chart .bar-km { fill:var(--green); }
+.chart .line-soc { fill:none; stroke:var(--green); stroke-width:1.8; stroke-linejoin:round; }
+.chart .hit { fill:transparent; }
+.chart .sel { fill:var(--green); }
+.chart .dot { fill:var(--green); stroke:var(--card-solid); stroke-width:2; }
+.chart.touch { touch-action:pan-y; }
+.chart-tip { min-height:20px; margin-bottom:6px; font-size:12.5px; color:var(--muted); text-align:center; font-variant-numeric:tabular-nums; }
+.chart-tip b { color:var(--txt); font-weight:600; }
+/* 图表下面紧跟的按钮("查看某月的行程")与卡片之间留出间隔 */
+#cGo { margin-top:8px; }
+#cGo .btn.ghost { margin-top:0; }
+
+/* ---------- 底部导航 ---------- */
+nav.tabbar {
+  position:fixed; left:0; right:0; bottom:0; z-index:30; height:calc(var(--nav-h) + var(--nb));
+  padding:6px 8px calc(var(--nb) + 6px); display:grid; grid-template-columns:repeat(5,1fr); gap:4px;
+  background:var(--nav-bg); border-top:var(--rule);
+}
+nav.tabbar button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; border-radius:var(--r-in);
+  color:var(--muted); font-size:11.5px; transition:color var(--move) ease, background-color var(--move) ease, transform .12s ease; }
+nav.tabbar button svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+nav.tabbar button:active { transform:scale(.94); }
+nav.tabbar button.on { color:var(--txt); background:var(--active); font-weight:600; }
+
+/* ---------- 弹层 / 表单 ---------- */
+.mask { position:fixed; left:0; right:0; top:0; bottom:var(--kb, 0px); z-index:40; background:var(--mask); display:none; align-items:flex-end; justify-content:center; transition:bottom .12s ease; }
+.mask.show { touch-action:none; }   /* 打开期间手势只交给面板, 不传给后面的页面 */
+html.sheet-open { overflow:hidden; }   /* 有弹层打开时页面从根上不能滚动 */
+.mask.show { display:flex; }
+.sheet { overscroll-behavior:contain; }
+.sheet { width:100%; max-width:520px; max-height:calc(100vh - var(--kb, 0px) - 28px); overflow:auto; background:var(--sheet-bg); color:var(--txt);
+  border-radius:var(--sheet-r) var(--sheet-r) 0 0; padding:0 20px calc(var(--nb) + 22px); animation:up .22s var(--ease); }
+@keyframes up { from { transform:translateY(28px); opacity:0; } to { transform:none; opacity:1; } }
+.sheet-head { position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between; margin:0 -20px 6px; padding:14px 20px 8px;
+  background:var(--sheet-bg); }
+.sheet-head .iconbtn { background:transparent; border-color:transparent; }
+#mSettings.gate .sheet-head .iconbtn { display:none; }   /* 登录面板不能被关闭, 所以不显示关闭按钮(显示一个点了没反应的按钮更糟) */
+.sheet p.note { font-size:13px; color:var(--muted); line-height:1.7; margin:8px 0 14px; }
+.sheet p.note { -webkit-user-select:none; user-select:none; }   /* 长按说明文字没有可复制的内容, 只会弹出系统的选择菜单 */
+
+/* ---------- 关于 ---------- */
+.about-row { display:flex; align-items:center; gap:10px; min-height:var(--tap); margin-top:18px; padding:0 4px; font-size:14px; cursor:pointer; }
+.about-row small { margin-left:auto; color:var(--muted); font-size:12px; }
+.about-row svg { width:16px; height:16px; fill:none; stroke:var(--muted); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.about-row:active { opacity:.6; }
+
+.about-hero { padding:22px 0 4px; text-align:center; }
+.about-logo { width:64px; height:64px; fill:none; stroke:var(--txt); stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+.about-logo .bolt { fill:var(--green); stroke:var(--green); stroke-width:1; }
+.about-hero h2 { font-size:22px; font-weight:600; line-height:1.3; margin-top:10px; }
+.about-sub { font-size:13px; color:var(--muted); margin-top:2px; }
+.about-ver { font-size:12px; color:var(--muted); margin-top:6px; }
+.about-desc { font-size:13px; line-height:1.7; color:var(--muted); margin:12px auto 16px; max-width:300px; }
+#btnAboutStar { display:flex; align-items:center; justify-content:center; gap:8px; }
+#btnAboutStar svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linejoin:round; }
+
+.about-sec .sec-title { margin-top:24px; }
+.about-card { border-radius:var(--r); padding:0 14px; box-shadow:var(--shadow); /* taste-skill-ignore: 与设置页的其他面板相同, 石面/玻璃/金属的材质 */ }
+.about-log { list-style:none; padding:4px 0; }
+.about-log li { position:relative; padding:6px 0 6px 14px; font-size:13px; line-height:1.6; }
+.about-log li::before { content:""; position:absolute; left:2px; top:14px; width:4px; height:4px; border-radius:50%; background:var(--muted); }
+.about-link { display:flex; align-items:center; gap:12px; min-height:52px; padding:8px 0; cursor:pointer; border-bottom:var(--rule); }
+.about-link:last-child { border-bottom:0; }
+.about-link > svg { flex:none; width:20px; height:20px; fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+.about-link > svg:last-child { width:16px; height:16px; stroke-width:2; }
+.about-link:active { opacity:.6; }
+.about-link span { flex:1; min-width:0; }
+.about-link b { display:block; font-size:14px; font-weight:500; line-height:1.4; }
+.about-link small { display:block; font-size:12px; color:var(--muted); line-height:1.5; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.about-note { padding:14px 0; font-size:13px; line-height:1.75; color:var(--muted); }
+.about-copy { padding:22px 0 6px; text-align:center; font-size:12px; color:var(--muted); }
+.field { margin:14px 0; }
+.field label { display:block; font-size:13px; font-weight:500; color:var(--txt); margin-bottom:7px; }
+.field input {
+  width:100%; min-height:46px; padding:0 14px; border-radius:var(--r-in); border:1px solid var(--line);
+  background:var(--card-bg); color:var(--txt); font:inherit; font-size:15px;
+}
+.field input::placeholder { color:var(--input-ph); opacity:1; }
+.field input:focus { outline:none; border-color:var(--muted); }
+.field-err { font-size:12.5px; color:var(--neg); margin-top:6px; min-height:18px; }
+.acct { border-radius:var(--r); padding:0 14px; margin-top:12px; box-shadow:var(--shadow); /* taste-skill-ignore: 石面石板/玻璃/金属面板的材质; 账页、仪表、凭条里 --shadow 为 none */ }
+.btn { width:100%; min-height:48px; border-radius:var(--r-in); background:var(--txt); color:var(--bg0); font-weight:600; font-size:15px; transition:transform .12s ease; }
+.btn:active { transform:scale(.985); }
+.btn:disabled { background:var(--btn-off-bg); color:var(--btn-off-txt); font-weight:500; }
+/* 描边按钮: 只有文字, 不加边框 */
+.btn.ghost { background:transparent; color:var(--green); border:0; margin-top:8px; font-weight:600; }
+.btn.ghost:disabled { background:transparent; color:var(--btn-off-txt); }
+.btn.danger { background:transparent; color:var(--neg); border:1px solid var(--neg); margin-top:8px; }
+.btn.danger:disabled { background:transparent; color:var(--btn-off-txt); border-color:var(--line); }
+.actions { display:flex; gap:12px; margin-top:16px; }
+.actions .btn { margin:0; }
+
+/* ---------- 登录 ---------- */
+.captcha-row { display:flex; gap:10px; align-items:stretch; }
+.captcha-row input { flex:1; min-width:0; }
+.captcha-img { flex:none; width:129px; min-height:var(--tap); padding:4px 8px; border-radius:var(--r-in); border:1px solid var(--line); background:#f2f5f1; display:grid; place-items:center; }
+.captcha-img img { width:86px; height:22px; display:block; }
+.sms-btn { flex:none; width:auto; margin:0; padding:0 16px; min-height:var(--tap); font-size:13.5px; }
+.linklike { width:100%; min-height:40px; margin-top:10px; font-size:13px; color:var(--muted); text-decoration:underline; text-underline-offset:3px; }
+.box[hidden], #acctBox[hidden] { display:none; }
+
+/* ---------- 电价编辑行 ---------- */
+.trow { display:flex; align-items:center; gap:8px; margin:10px 0; color:var(--muted); font-size:13px; }
+.trow input { width:52px; min-height:44px; text-align:center; border-radius:var(--r-in); border:1px solid var(--line); background:var(--card-bg); color:var(--txt); font:inherit; font-size:15px; }
+.trow input:nth-of-type(3) { width:68px; }
+.trow .iconbtn { width:44px; height:44px; margin-left:auto; }
+
+/* ---------- 选车 ---------- */
+.pick { width:100%; display:flex; flex-direction:column; align-items:flex-start; gap:3px; padding:8px 14px; margin:6px 0; border-radius:var(--r-in); text-align:left; box-shadow:var(--shadow); /* taste-skill-ignore: 石面石板/玻璃/金属面板的材质; 账页、仪表、凭条里 --shadow 为 none */ }
+.pick b { font-size:15px; font-weight:600; }
+.pick span { font-size:12.5px; color:var(--muted); }
+
+/* ---------- 主题选择: 两列, 每项是一张该主题的小样 ---------- */
+#skinList { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+.skin-opt {
+  display:flex; flex-direction:column; align-items:stretch; gap:8px; min-height:0; padding:8px; text-align:left;
+  background:var(--card-bg); border:1px solid var(--card-line); border-radius:var(--r-in); box-shadow:var(--shadow); /* taste-skill-ignore: 石面石板/玻璃/金属面板的材质; 账页、仪表、凭条里 --shadow 为 none */
+  transition:border-color var(--move) ease, transform .12s ease;
+}
+.skin-opt:active { transform:scale(.985); }
+.skin-opt[aria-checked="true"] { border-color:var(--txt); }
+.skin-opt > span { display:flex; flex-direction:column; padding:0 2px 2px; }
+.skin-opt b { font-size:14px; font-weight:600; color:var(--txt); line-height:1.3; }
+.skin-opt small { font-size:11.5px; line-height:1.4; color:var(--muted); }
+/* 小样: 一块该主题的底色, 上面是它的大数字、两条记录线和一个数据色点, 固定使用各自主题的变量, 不随当前主题变化 */
+.pv { display:flex; flex-direction:column; gap:7px; height:76px; padding:10px 10px 8px; border-radius:var(--pvr); background:var(--pvg); font-style:normal; overflow:hidden; }
+.pv b { font-family:var(--pvf); font-size:var(--pvh); font-weight:var(--pvw); line-height:1; color:var(--pvt); font-variant-numeric:tabular-nums; }
+.pv s { display:block; height:1px; background:var(--pvt); opacity:.22; text-decoration:none; }
+.pv s:first-of-type { opacity:.45; }
+.pv { position:relative; }
+/* 右上角是该主题数据色的一小段进度条(元素里的文字只是占位, 裁到可视区域外, 否则会和色条重叠) */
+.pv u { position:absolute; right:10px; top:12px; width:26px; height:6px; border-radius:99px; background:var(--pva); text-decoration:none; overflow:hidden; }
+.pv u { text-indent:40px; white-space:nowrap; }
+
+
+/* ===== 各主题的专属规则: 只改写"长相"(材质、字体、线条、形状), 布局与尺寸不变 ===== */
+
+/* ---------- 账页: 一页竖线分栏的账簿 ----------
+   卡片是纸上的表格: 没有圆角, 外框是细墨线, 合计行上下是重墨线, 数字用宋体 */
+html[data-skin="ledger"] body {
+  background:var(--page);
+}
+html[data-skin="ledger"] .card, html[data-skin="ledger"] .hero, html[data-skin="ledger"] .day, html[data-skin="ledger"] .empty, html[data-skin="ledger"] .acct {
+  border:1px solid var(--line); box-shadow:none;
+}
+html[data-skin="ledger"] .hero .v { font-family:serif; font-variant-numeric:lining-nums tabular-nums; }
+html[data-skin="ledger"] .sec-title { align-items:center; border-bottom:2px solid var(--line2); padding-bottom:6px; letter-spacing:.04em; }
+html[data-skin="ledger"] .sec-title small, html[data-skin="ledger"] .sec-title .chip { letter-spacing:0; }
+html[data-skin="ledger"] .kv b, html[data-skin="ledger"] .row .r b, html[data-skin="ledger"] .ev .val b, html[data-skin="ledger"] .wcell .v, html[data-skin="ledger"] .chart-tip { font-family:serif; }
+html[data-skin="ledger"] .pernav .ptitle, html[data-skin="ledger"] .pickyr button, html[data-skin="ledger"] .pickmo button { font-family:serif; }
+html[data-skin="ledger"] .card.light { border:1px solid var(--line); }
+html[data-skin="ledger"] .tile, html[data-skin="ledger"] .iconbtn, html[data-skin="ledger"] .pernav, html[data-skin="ledger"] .pick, html[data-skin="ledger"] .pickmo button { border:1px solid var(--line); box-shadow:none; }
+html[data-skin="ledger"] .btn, html[data-skin="ledger"] .field input, html[data-skin="ledger"] .seg button, html[data-skin="ledger"] .perbar .seg, html[data-skin="ledger"] .trow input { border-radius:2px; }
+html[data-skin="ledger"] .chip, html[data-skin="ledger"] .tag { border-radius:2px; }
+html[data-skin="ledger"] nav.tabbar { border-top:2px solid var(--line2); }
+html[data-skin="ledger"] nav.tabbar button.on { background:transparent; color:var(--green); box-shadow:inset 0 -2px 0 var(--green); }  /* taste-skill-ignore: 这里的阴影是用来画 2px 下划线, 不是阴影 */
+html[data-skin="ledger"] .sheet { border-radius:0; border-top:2px solid var(--line2); }
+html[data-skin="ledger"] .stale { border:1px solid var(--warn); background:transparent; border-radius:2px; }
+
+/* ---------- 石面: 哑光石板浮在浅石上 ----------
+   没有边线, 大圆角, 靠上缘一线亮、下方一团柔影分层; 文字圆一些, 数字粗 */
+html[data-skin="stone"] body { background:var(--page); }
+html[data-skin="stone"] .card, html[data-skin="stone"] .hero, html[data-skin="stone"] .tile, html[data-skin="stone"] .day, html[data-skin="stone"] .empty, html[data-skin="stone"] .acct, html[data-skin="stone"] .pick {  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+  border:0; box-shadow:var(--shadow); /* taste-skill-ignore: 主题的材质本身(面板上缘高光/石板浮起), 或用内嵌线画描边, 不是装饰 */
+}
+html[data-skin="stone"] .card.light { background:var(--card-bg); box-shadow:var(--shadow); padding:8px 6px; }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="stone"] .wcell { background:var(--card2); box-shadow:inset 0 1px 0 rgba(255,255,255,.6); }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="stone"] .kv, html[data-skin="stone"] .row, html[data-skin="stone"] .ev + .ev { border-bottom-color:#DAD6CC; }
+html[data-skin="stone"] .sec-title { padding-left:6px; }
+html[data-skin="stone"] .sec-title small { font-size:12.5px; }
+html[data-skin="stone"] .hero { overflow:hidden; }
+html[data-skin="stone"] .hero .cell + .cell { border-left:1px solid #DAD6CC; }
+html[data-skin="stone"] .iconbtn { border:0; box-shadow:var(--shadow); }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="stone"] .pernav { border:0; box-shadow:none; background:var(--card2); }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="stone"] .perbar .seg::before { background:var(--card-bg); box-shadow:0 1px 3px rgba(62,56,42,.18); border-radius:10px; }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="stone"] .pickmo button { border:0; box-shadow:var(--shadow); }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="stone"] .pickmo button.cur { box-shadow:0 0 0 2px var(--txt); }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="stone"] .chip, html[data-skin="stone"] .tag { font-weight:600; }
+html[data-skin="stone"] nav.tabbar { border-top:0; }
+html[data-skin="stone"] nav.tabbar button.on { border-radius:999px; }
+html[data-skin="stone"] .sheet { border-radius:26px 26px 0 0; }
+html[data-skin="stone"] .stale { border-radius:12px; }
+html[data-skin="stone"] .btn, html[data-skin="stone"] .field input, html[data-skin="stone"] .trow input { border:0; }
+html[data-skin="stone"] .btn.danger { border:1px solid var(--neg); }
+
+/* ---------- 仪表: 纯黑上靠明暗分层 ----------
+   没有任何线条(分隔线是底色), 合计数字大而细, 标签小、间距大, 选中项加亮而不是加底色 */
+html[data-skin="instrument"] .card, html[data-skin="instrument"] .hero, html[data-skin="instrument"] .tile, html[data-skin="instrument"] .day, html[data-skin="instrument"] .empty, html[data-skin="instrument"] .acct, html[data-skin="instrument"] .pick { border:0; box-shadow:none; }
+html[data-skin="instrument"] .kv, html[data-skin="instrument"] .row, html[data-skin="instrument"] .ev + .ev { border-bottom:1px solid #000; }
+html[data-skin="instrument"] .hero { background:transparent; }
+html[data-skin="instrument"] .hero .cell + .cell { border-left:0; }
+html[data-skin="instrument"] .hero .cell { padding:16px 8px 14px; }
+html[data-skin="instrument"] .hero .k { text-transform:uppercase; letter-spacing:.08em; }
+html[data-skin="instrument"] .sec-title { margin-top:28px; font-size:12px; text-transform:uppercase; letter-spacing:.12em; color:var(--muted); font-weight:500; }
+html[data-skin="instrument"] .sec-title small { text-transform:none; letter-spacing:0; }
+html[data-skin="instrument"] .iconbtn { border:0; background:var(--card-bg); }
+html[data-skin="instrument"] .pernav { border:0; background:var(--card-bg); }
+html[data-skin="instrument"] .perbar .seg { border:0; }
+html[data-skin="instrument"] .pickmo button { border:0; background:var(--card-bg); }
+html[data-skin="instrument"] .pickmo button.cur { box-shadow:inset 0 0 0 1px var(--green); color:var(--green); } /* taste-skill-ignore: 主题的材质本身(面板上缘高光/石板浮起), 或用内嵌线画描边, 不是装饰 */
+html[data-skin="instrument"] .chip { border-radius:4px; }
+html[data-skin="instrument"] nav.tabbar { border-top:0; background:#000; }
+html[data-skin="instrument"] nav.tabbar button.on { background:transparent; color:var(--green); }
+html[data-skin="instrument"] .btn.ghost { font-weight:500; }
+html[data-skin="instrument"] .stale { border-radius:6px; }
+
+/* ---------- 凭条: 一条打印出来的小票 ----------
+   只有暖白一种墨色; 分隔全是虚线; 没有圆角; 数字等宽; 记录像小票上的明细行 */
+html[data-skin="receipt"] .card, html[data-skin="receipt"] .hero, html[data-skin="receipt"] .tile, html[data-skin="receipt"] .day, html[data-skin="receipt"] .empty, html[data-skin="receipt"] .acct, html[data-skin="receipt"] .pick { border:0; box-shadow:none; }
+html[data-skin="receipt"] .card.light { background:transparent; border-top:1px dashed var(--line); border-bottom:1px dashed var(--line); border-radius:0; padding:10px 4px; }
+html[data-skin="receipt"] .sec-title { font-family:monospace; letter-spacing:.02em; }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="receipt"] .sec-title > span:first-child::before { content:'* '; color:var(--green); }
+html[data-skin="receipt"] .hero { background:transparent; border-top:1px dashed var(--line); border-bottom:1px dashed var(--line); border-radius:0; }
+html[data-skin="receipt"] .hero .cell:first-child { background:var(--txt); color:var(--bg0); margin:-1px 0; }
+html[data-skin="receipt"] .hero .cell:first-child .k { color:var(--bg0); opacity:.75; }
+html[data-skin="receipt"] .hero .cell:first-child .v, html[data-skin="receipt"] .hero .cell:first-child .v em { color:var(--bg0); }
+html[data-skin="receipt"] .hero .cell + .cell { border-left:1px dashed var(--line); }
+html[data-skin="receipt"] .hero .v, html[data-skin="receipt"] .kv b, html[data-skin="receipt"] .row .r b, html[data-skin="receipt"] .ev .val b, html[data-skin="receipt"] .ev .time, html[data-skin="receipt"] .wcell .v, html[data-skin="receipt"] .pernav .ptitle, html[data-skin="receipt"] .pickyr button, html[data-skin="receipt"] .pickmo button, html[data-skin="receipt"] .chart-tip, html[data-skin="receipt"] .day-head span { font-family:monospace; }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="receipt"] .kv, html[data-skin="receipt"] .row, html[data-skin="receipt"] .ev + .ev { border-bottom:1px dashed var(--line); }
+html[data-skin="receipt"] .day { border-top:1px dashed var(--line); border-radius:0; padding-top:0; margin-bottom:14px; }
+html[data-skin="receipt"] .day:last-of-type { border-bottom:1px dashed var(--line); padding-bottom:4px; }
+html[data-skin="receipt"] .chip, html[data-skin="receipt"] .tag { border-radius:0; border:1px dashed var(--line); background:transparent; font-family:monospace; }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="receipt"] .chip.ok { border:0; background:var(--pos-bg); }
+html[data-skin="receipt"] .chip.warn { border:0; background:var(--warn-bg); }
+html[data-skin="receipt"] .chip.bad { border:0; background:var(--neg-bg); }
+html[data-skin="receipt"] .iconbtn { border:1px dashed var(--line); background:transparent; }
+html[data-skin="receipt"] .pernav { border:1px dashed var(--line); background:transparent; }
+html[data-skin="receipt"] .perbar .seg { border:1px dashed var(--line); background:transparent; }
+html[data-skin="receipt"] .perbar .seg::before { background:var(--txt); }
+html[data-skin="receipt"] .perbar .seg button.on { color:var(--bg0); }
+html[data-skin="receipt"] .pickyr button { border:1px dashed var(--line); background:transparent; }
+html[data-skin="receipt"] .pickyr button.on { background:var(--txt); }
+html[data-skin="receipt"] .pickmo button { border:1px dashed var(--line); background:transparent; }
+html[data-skin="receipt"] .pickmo button.cur { border:1px solid var(--txt); background:transparent; }
+html[data-skin="receipt"] nav.tabbar { border-top:1px dashed var(--line); }
+html[data-skin="receipt"] nav.tabbar button.on { background:transparent; text-decoration:underline; text-underline-offset:4px; }
+html[data-skin="receipt"] .btn, html[data-skin="receipt"] .field input, html[data-skin="receipt"] .trow input, html[data-skin="receipt"] .stale { border-radius:0; }
+html[data-skin="receipt"] .btn { border:1px solid var(--txt); }
+html[data-skin="receipt"] .btn.ghost { border:0; }
+html[data-skin="receipt"] .field input { background:transparent; }
+html[data-skin="receipt"] .trow input { background:transparent; }
+html[data-skin="receipt"] .sheet { border-top:1px dashed var(--line); }
+/* 小票底边的锯齿: 把卡片本身裁成锯齿(露出页面底色)。裁掉的 5px 从下内边距里补回来, 卡片里的内容位置不变。
+   (在卡片上叠一层"透明三角"是画不出来的: 卡片自己的背景会从透明处露出来) */
+html[data-skin="receipt"] .card:not(.light) { clip-path:polygon(0% 0%, 100% 0%, 100.00% calc(100% - 5px), 99.00% 100%, 98.00% calc(100% - 5px), 97.00% 100%, 96.00% calc(100% - 5px), 95.00% 100%, 94.00% calc(100% - 5px), 93.00% 100%, 92.00% calc(100% - 5px), 91.00% 100%, 90.00% calc(100% - 5px), 89.00% 100%, 88.00% calc(100% - 5px), 87.00% 100%, 86.00% calc(100% - 5px), 85.00% 100%, 84.00% calc(100% - 5px), 83.00% 100%, 82.00% calc(100% - 5px), 81.00% 100%, 80.00% calc(100% - 5px), 79.00% 100%, 78.00% calc(100% - 5px), 77.00% 100%, 76.00% calc(100% - 5px), 75.00% 100%, 74.00% calc(100% - 5px), 73.00% 100%, 72.00% calc(100% - 5px), 71.00% 100%, 70.00% calc(100% - 5px), 69.00% 100%, 68.00% calc(100% - 5px), 67.00% 100%, 66.00% calc(100% - 5px), 65.00% 100%, 64.00% calc(100% - 5px), 63.00% 100%, 62.00% calc(100% - 5px), 61.00% 100%, 60.00% calc(100% - 5px), 59.00% 100%, 58.00% calc(100% - 5px), 57.00% 100%, 56.00% calc(100% - 5px), 55.00% 100%, 54.00% calc(100% - 5px), 53.00% 100%, 52.00% calc(100% - 5px), 51.00% 100%, 50.00% calc(100% - 5px), 49.00% 100%, 48.00% calc(100% - 5px), 47.00% 100%, 46.00% calc(100% - 5px), 45.00% 100%, 44.00% calc(100% - 5px), 43.00% 100%, 42.00% calc(100% - 5px), 41.00% 100%, 40.00% calc(100% - 5px), 39.00% 100%, 38.00% calc(100% - 5px), 37.00% 100%, 36.00% calc(100% - 5px), 35.00% 100%, 34.00% calc(100% - 5px), 33.00% 100%, 32.00% calc(100% - 5px), 31.00% 100%, 30.00% calc(100% - 5px), 29.00% 100%, 28.00% calc(100% - 5px), 27.00% 100%, 26.00% calc(100% - 5px), 25.00% 100%, 24.00% calc(100% - 5px), 23.00% 100%, 22.00% calc(100% - 5px), 21.00% 100%, 20.00% calc(100% - 5px), 19.00% 100%, 18.00% calc(100% - 5px), 17.00% 100%, 16.00% calc(100% - 5px), 15.00% 100%, 14.00% calc(100% - 5px), 13.00% 100%, 12.00% calc(100% - 5px), 11.00% 100%, 10.00% calc(100% - 5px), 9.00% 100%, 8.00% calc(100% - 5px), 7.00% 100%, 6.00% calc(100% - 5px), 5.00% 100%, 4.00% calc(100% - 5px), 3.00% 100%, 2.00% calc(100% - 5px), 1.00% 100%); padding-bottom:calc(16px + 5px); margin-bottom:5px; }
+html[data-skin="receipt"] .stale { border:1px dashed var(--warn); background:transparent; }
+
+/* ---------- 玻璃: 冷蓝黑底上的半透明面板 ----------
+   面板半透明, 上缘一线高光; 只有浮层(设置/登录面板)和顶栏、底栏用模糊 */
+html[data-skin="glass"] body { background:var(--bg0); }
+html[data-skin="glass"] body::before { content:''; position:fixed; left:0; right:0; top:-20%; height:60%; z-index:-1; pointer-events:none;
+  top:-10%; height:110%;
+  background:radial-gradient(55% 40% at 18% 16%, rgba(108,200,255,.34), transparent 70%), radial-gradient(50% 38% at 88% 44%, rgba(150,120,255,.26), transparent 70%), radial-gradient(50% 34% at 30% 88%, rgba(60,220,190,.16), transparent 70%); }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="glass"] .card, html[data-skin="glass"] .hero, html[data-skin="glass"] .tile, html[data-skin="glass"] .day, html[data-skin="glass"] .empty, html[data-skin="glass"] .acct, html[data-skin="glass"] .pick { box-shadow:var(--shadow), 0 12px 30px -14px rgba(0,0,0,.7); } /* taste-skill-ignore: 主题的材质本身(面板上缘高光/石板浮起), 或用内嵌线画描边, 不是装饰 */
+html[data-skin="glass"] .card.light { border:1px solid var(--card-line); box-shadow:none; }
+html[data-skin="glass"] .iconbtn { background:var(--card-bg); border:1px solid var(--card-line); }
+html[data-skin="glass"] .pernav { background:var(--card-bg); box-shadow:var(--shadow); } /* taste-skill-ignore: 主题的材质本身(面板上缘高光/石板浮起), 或用内嵌线画描边, 不是装饰 */
+html[data-skin="glass"] .perbar .seg { background:rgba(255,255,255,.06); border:1px solid var(--card-line); border-radius:999px; }
+html[data-skin="glass"] .perbar .seg::before { background:rgba(255,255,255,.14); border-radius:999px; }
+html[data-skin="glass"] .pickmo button { box-shadow:var(--shadow); } /* taste-skill-ignore: 主题的材质本身(面板上缘高光/石板浮起), 或用内嵌线画描边, 不是装饰 */
+html[data-skin="glass"] .pickmo button.cur { border-color:var(--green); }
+html[data-skin="glass"] .chip { background:rgba(255,255,255,.1); }
+html[data-skin="glass"] header.top { backdrop-filter:var(--blur-top); }  /* taste-skill-ignore: 吸顶栏压在滚动内容上, 半透明顶栏必须配模糊, 否则下面的文字会透出来和标题叠在一起(真机上发现) */
+html[data-skin="glass"] nav.tabbar { border-top:1px solid var(--card-line); backdrop-filter:var(--blur-top); }  /* taste-skill-ignore: 同上, 吸顶的底部导航栏 */  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="glass"] .sheet { backdrop-filter:var(--blur); border-top:1px solid var(--card-line); }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="glass"] .field input { background:rgba(255,255,255,.05); }
+html[data-skin="glass"] .stale { border-radius:12px; }
+
+/* ---------- 金属: 暗铜色拉丝面板 ----------
+   面板是从上到下的铜色渐变, 上缘一线暖高光; 小圆角; 数字用暖色, 字距略放开 */
+html[data-skin="metal"] body { background:var(--bg0); }
+html[data-skin="metal"] .card, html[data-skin="metal"] .hero, html[data-skin="metal"] .tile, html[data-skin="metal"] .day, html[data-skin="metal"] .empty, html[data-skin="metal"] .acct, html[data-skin="metal"] .pick {
+  background:linear-gradient(180deg, #2A2119, #1D1712); border:1px solid #3E3225; box-shadow:inset 0 1px 0 rgba(255,214,160,.16); /* taste-skill-ignore: 主题的材质本身(面板上缘高光/石板浮起), 或用内嵌线画描边, 不是装饰 */
+}
+html[data-skin="metal"] .card.light { background:#241C15; border:1px solid #352B20; box-shadow:inset 0 1px 0 rgba(255,214,160,.08); } /* taste-skill-ignore: 主题的材质本身(面板上缘高光/石板浮起), 或用内嵌线画描边, 不是装饰 */
+html[data-skin="metal"] .sec-title { text-transform:uppercase; letter-spacing:.08em; font-size:13px; color:var(--txt); border-bottom:1px solid #352B20; padding-bottom:6px; }
+html[data-skin="metal"] .sec-title small { color:var(--muted); text-transform:none; letter-spacing:0; }
+html[data-skin="metal"] .hero .v { letter-spacing:.01em; }
+html[data-skin="metal"] .kv b, html[data-skin="metal"] .row .r b, html[data-skin="metal"] .ev .val b, html[data-skin="metal"] .wcell .v { letter-spacing:.01em; }
+html[data-skin="metal"] .iconbtn { background:linear-gradient(180deg, #2A2119, #1D1712); border:1px solid #3E3225; }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="metal"] .pernav { background:#1A1410; border:1px solid #3E3225; box-shadow:none; }
+html[data-skin="metal"] .perbar .seg { background:#120E0A; border:1px solid #3E3225; }
+html[data-skin="metal"] .perbar .seg::before { background:linear-gradient(180deg, #2A2119, #1D1712); border:1px solid #5A4A36; border-radius:2px; }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="metal"] .pickmo button { box-shadow:none; }
+html[data-skin="metal"] .pickmo button.cur { border-color:var(--green); color:var(--green); }
+html[data-skin="metal"] .chip { border-radius:2px; border:1px solid #3E3225; }
+html[data-skin="metal"] nav.tabbar { border-top:1px solid #3E3225; background:linear-gradient(180deg, #1D1712, #120E0A); }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="metal"] nav.tabbar button.on { background:#2A2119; box-shadow:inset 0 1px 0 rgba(255,214,160,.16); color:var(--txt); } /* taste-skill-ignore: 主题的材质本身(面板上缘高光/石板浮起), 或用内嵌线画描边, 不是装饰 */
+html[data-skin="metal"] .btn { background:linear-gradient(180deg, #F3C177, #D99A3E); color:#1B1510; }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="metal"] .btn:disabled { background:#221B14; color:var(--btn-off-txt); }
+html[data-skin="metal"] .sheet { border-top:1px solid #5A4A36; }
+html[data-skin="metal"] .stale { border-radius:3px; }
+
+/* ---------- 主题选择里的小样: 固定用各自主题的底色/字体/数字, 不随当前主题变化 ---------- */
+.pv-ledger   { --pvg:#F6F3EC; --pvt:#1F1B16; --pva:#2F4A8A; --pvr:0px;   --pvf:serif;     --pvh:30px; --pvw:600; }
+.pv-stone    { --pvg:#E6E3DB; --pvt:#2B2925; --pva:#52702D; --pvr:14px;  --pvf:var(--f-ui); --pvh:30px; --pvw:600; }
+.pv-instrument { --pvg:#000000; --pvt:#F2F2F2; --pva:#4CE07A; --pvr:4px;  --pvf:var(--f-ui); --pvh:34px; --pvw:300; }
+.pv-receipt  { --pvg:#141210; --pvt:#F1E9DC; --pva:#F1E9DC; --pvr:0px;   --pvf:monospace;  --pvh:26px; --pvw:700; }
+.pv-glass    { --pvg:linear-gradient(160deg, #1B2A3A, #0C1117); --pvt:#E8EEF6; --pva:#6CC8FF; --pvr:14px; --pvf:var(--f-ui); --pvh:32px; --pvw:500; }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+.pv-metal    { --pvg:linear-gradient(180deg, #2A2119, #1D1712); --pvt:#F0A94A; --pva:#F0A94A; --pvr:3px; --pvf:var(--f-ui); --pvh:32px; --pvw:600; }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+.pv-receipt s { background:repeating-linear-gradient(90deg, var(--pvt) 0 4px, transparent 4px 8px); opacity:.5; }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+.pv-ledger s { opacity:.35; }
+.pv-glass, .pv-metal { box-shadow:inset 0 1px 0 rgba(255,255,255,.16); }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div>
+    <h1 id="hTitle">车辆账本</h1>
+    <div class="sub" id="hSub">未绑定车辆</div>
+  </div>
+  <div style="display:flex;gap:10px">
+    <button class="iconbtn" id="btnRefresh" aria-label="刷新"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 5v6h-6"/></svg></button>
+    <button class="iconbtn" id="btnSettings" aria-label="设置">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+  </button>
+</header>
+
+<main>
+  <div id="refreshing" role="status" aria-live="polite"></div>
+  <!-- 车况 -->
+  <section class="page active" id="pg-home">
+    <div class="hero">
+      <div class="cell"><div class="v g num"><span id="vSoc">--</span><em>%</em></div><div class="k">剩余电量</div></div>
+      <div class="cell"><div class="v num"><span id="vKm">--</span><em>km</em></div><div class="k">纯电续航</div></div>
+      <div class="cell"><div class="v num"><span id="vOdo">--</span><em>km</em></div><div class="k">总里程</div></div>
+    </div>
+    <div class="stale" id="staleHome"></div>
+
+    <div class="sec-title"><span>车辆状态</span><span class="chip" id="cPower">--</span></div>
+    <div class="card"><div class="kv"><span>充电状态</span><b id="cCharge">--</b></div>
+      <div class="kv"><span>平均能耗</span><b class="num" id="cAvg">--</b></div>
+      <div class="kv"><span>油量 / 油续航</span><b class="num" id="cFuel">--</b></div>
+      <div class="kv"><span>数据时间</span><b class="num" id="cTime">--</b></div></div>
+
+    <div class="sec-title"><span>门窗与锁</span></div>
+    <div class="tiles" id="tilesDoors"></div>
+
+    <div class="sec-title"><span>胎压</span><span class="chip" id="cTyre">--</span></div>
+    <div class="card light"><div id="tyreGrid"></div><div class="scale"><span>kPa</span><span>建议 240–300</span></div></div>
+
+    <div class="sec-title"><span>环境</span></div>
+    <div class="card light"><div id="envGrid"></div></div>
+  </section>
+
+  <!-- 行程 -->
+  <section class="page" id="pg-trips"><div class="pulldown"><div class="pull-hint"></div>
+    <div class="perbar">
+      <div class="seg" id="tPerSeg" role="tablist" aria-label="按年或按月查看">
+        <button type="button" data-unit="month" class="on" role="tab" aria-selected="true">月</button><button type="button" data-unit="year" role="tab" aria-selected="false">年</button></div>
+      <div class="pernav">
+        <button class="pbtn" id="tPrev" aria-label="上一个"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+        <button class="ptitle" id="tPerPick" aria-label="选择月份"><span id="tPerLabel">--</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <button class="pbtn" id="tNext" aria-label="下一个"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+      </div>
+    </div>
+    <div class="hero" id="tHero">
+      <div class="cell"><div class="v num" id="tKm">--</div><div class="k" id="tKmK">本月里程 km</div></div>
+      <div class="cell"><div class="v num" id="tTime">--</div><div class="k" id="tTimeK">行驶时间</div></div>
+      <div class="cell"><div class="v num" id="tCount">--</div><div class="k" id="tCountK">本月行程</div></div>
+    </div>
+    <div id="tripsBody"></div>
+  </div></section>
+
+  <!-- 充电 -->
+  <section class="page" id="pg-charge"><div class="pulldown"><div class="pull-hint"></div>
+    <div class="perbar">
+      <div class="seg" id="cPerSeg" role="tablist" aria-label="按年或按月查看">
+        <button type="button" data-unit="month" class="on" role="tab" aria-selected="true">月</button><button type="button" data-unit="year" role="tab" aria-selected="false">年</button></div>
+      <div class="pernav">
+        <button class="pbtn" id="cPrev" aria-label="上一个"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+        <button class="ptitle" id="cPerPick" aria-label="选择月份"><span id="cPerLabel">--</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <button class="pbtn" id="cNext" aria-label="下一个"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+      </div>
+    </div>
+    <div class="hero">
+      <div class="cell"><div class="v num" id="cKwh">--</div><div class="k" id="cKwhK">本月电量 kWh</div></div>
+      <div class="cell"><div class="v num" id="cN">--</div><div class="k" id="cNK">本月次数</div></div>
+      <div class="cell"><div class="v num" id="cCost">--</div><div class="k" id="cCostK">本月电费 元</div></div>
+    </div>
+    <div id="chargeChartWrap">
+      <div class="sec-title"><span id="cChartTitle">每日充电量</span><small id="cChartNote"></small></div>
+      <div class="card"><div class="chart-tip" id="chgTip">点按柱子查看数值</div><svg class="chart touch" id="chgChart" viewBox="0 0 340 150" role="img" aria-label="充电量柱状图"></svg></div>
+    <div id="cGo"></div>
+    </div>
+    <div class="sec-title"><span id="cListTitle">充电记录</span></div>
+    <div id="chargeBody"></div>
+    <div class="sec-title"><span>电价设置</span><small>元 / kWh</small></div>
+    <div class="card" id="tariffCard"></div>
+    <button class="btn ghost" id="btnEditTariff2">修改电价</button>
+  </div></section>
+
+  <!-- 电池 -->
+  <section class="page" id="pg-batt">
+    <div class="hero">
+      <div class="cell"><div class="v g num" id="bDelta">--</div><div class="k">单体压差 V</div></div>
+      <div class="cell"><div class="v num" id="bVolt">--</div><div class="k">系统总压 V</div></div>
+      <div class="cell"><div class="v num" id="bCells">--</div><div class="k">单体数量</div></div>
+    </div>
+    <div class="stale" id="staleBatt"></div>
+    <div class="sec-title"><span>电池健康</span><span class="chip" id="hGrade">--</span></div>
+    <div class="card">
+      <div id="healthItems"></div>
+      <p class="note" id="hAdvice" style="font-size:12.5px;color:var(--muted);margin:10px 0 0;line-height:1.7"></p>
+    </div>
+    <div class="sec-title"><span>单体电压分布</span><span class="chip" id="bGrade">--</span></div>
+    <div class="card">
+      <svg class="chart" id="cellChart" viewBox="0 0 340 150" role="img" aria-label="单体电压分布图"></svg>
+      <div class="kv"><span>最高</span><b class="num" id="bMax">--</b></div>
+      <div class="kv"><span>最低</span><b class="num" id="bMin">--</b></div>
+      <div class="kv"><span>采样时间</span><b class="num" id="bTime">--</b></div>
+      <div class="kv"><span>电池容量</span><b class="num" id="bCap">--</b></div>
+    </div>
+    <p class="note" style="font-size:12px;color:var(--muted);margin:14px 4px;line-height:1.7">
+      数据来自车辆上报的电池管理系统。压差越小，各单体一致性越好。电池容量由 App 在车辆充电时自动测算，也可以在"设置"里手动填写（填写的值优先）。
+    </p>
+  </section>
+
+  <!-- 数据 -->
+  <section class="page" id="pg-data">
+    <div class="sec-title"><span>近 30 天每日里程</span><small id="dKmTotal"></small></div>
+    <div class="card"><div class="chart-tip" id="kmTip">点按柱子查看数值</div><svg class="chart touch" id="kmChart" viewBox="0 0 340 150" role="img" aria-label="每日里程柱状图"></svg></div>
+    <div class="sec-title"><span>每月里程</span><small id="dMonTotal"></small></div>
+    <div class="card"><div class="chart-tip" id="monTip">点按柱子查看数值</div><svg class="chart touch" id="monChart" viewBox="0 0 340 150" role="img" aria-label="每月里程柱状图"></svg></div>
+    <div class="sec-title"><span>电量走势</span><small id="dSocRange"></small></div>
+    <div class="card"><div class="chart-tip" id="socTip">点按曲线查看数值</div><svg class="chart touch" id="socChart" viewBox="0 0 340 150" role="img" aria-label="电量走势图"></svg></div>
+  </section>
+</main>
+
+<nav class="tabbar" id="tabbar"></nav>
+
+<!-- 设置 / 登录 -->
+<div class="mask" id="mSettings"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="sheet-head sticky"><h3 id="settingsTitle">设置</h3>
+    <button class="iconbtn" data-close aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+
+  <!-- 已登录时显示: 账号与车辆信息, 全部来自深蓝账号 -->
+  <div id="acctBox" hidden>
+    <div class="acct">
+      <div class="kv"><span>手机号</span><b class="num" id="acctMobile">--</b></div>
+      <div class="kv"><span>车名</span><b id="acctCar">--</b></div>
+      <div class="kv"><span>车型</span><b id="acctModel">--</b></div>
+      <div class="kv"><span>车牌</span><b id="acctPlate">--</b></div>
+      <div class="kv"><span>车架号</span><b class="num" id="acctVin">--</b></div>
+    </div>
+    <!-- 电池容量: App 自动测算; 用户也可以填写, 填写的值优先(深蓝云端不提供这个数据) -->
+    <div class="sec-title"><span>电池容量</span></div>
+    <div class="acct">
+      <div class="kv"><span>容量</span><b class="num" id="acctCap">待测算</b></div>
+    </div>
+    <p class="note" id="capSource" style="font-size:12px;color:var(--muted);margin:8px 4px 0;line-height:1.7">App 会在车辆充电时自动测算，也可以手动填写</p>
+    <div class="actions"><button class="btn ghost" id="btnEditCap">手动填写电池容量</button></div>
+    <div class="sec-title"><span>主题</span><small>每套主题自带浅色或深色</small></div>
+    <div id="skinList" role="radiogroup" aria-label="主题">
+      <button type="button" class="skin-opt" data-skin="ledger" role="radio">
+        <i class="pv pv-ledger" aria-hidden="true"><b>68</b><s></s><s></s><u>98</u></i>
+        <span><b>账页</b><small>米白纸面 · 宋体数字 · 墨线表格</small></span>
+      </button>
+      <button type="button" class="skin-opt" data-skin="stone" role="radio">
+        <i class="pv pv-stone" aria-hidden="true"><b>68</b><s></s><s></s><u>98</u></i>
+        <span><b>石面</b><small>哑光浅石 · 无卡片 · 靠层次</small></span>
+      </button>
+      <button type="button" class="skin-opt" data-skin="instrument" role="radio">
+        <i class="pv pv-instrument" aria-hidden="true"><b>68</b><s></s><s></s><u>98</u></i>
+        <span><b>仪表</b><small>纯黑 · 大数字 · 仪表绿</small></span>
+      </button>
+      <button type="button" class="skin-opt" data-skin="receipt" role="radio">
+        <i class="pv pv-receipt" aria-hidden="true"><b>68</b><s></s><s></s><u>98</u></i>
+        <span><b>凭条</b><small>等宽数字 · 虚线分隔 · 暖白</small></span>
+      </button>
+      <button type="button" class="skin-opt" data-skin="glass" role="radio">
+        <i class="pv pv-glass" aria-hidden="true"><b>68</b><s></s><s></s><u>98</u></i>
+        <span><b>玻璃</b><small>半透明面板 · 边缘高光</small></span>
+      </button>
+      <button type="button" class="skin-opt" data-skin="metal" role="radio">
+        <i class="pv pv-metal" aria-hidden="true"><b>68</b><s></s><s></s><u>98</u></i>
+        <span><b>金属</b><small>暗铜色 · 拉丝质感 · 暖色刻度</small></span>
+      </button>
+    </div>
+    <div class="about-row" id="btnAbout" role="button" tabindex="0" aria-label="关于车辆账本">
+      <span>关于车辆账本</span><small id="aboutVer">版本 --</small>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+    </div>
+    <div class="actions">
+      <button class="btn ghost" id="btnRelogin">切换账号</button>
+      <button class="btn danger" id="btnForget">清除本机数据</button>
+    </div>
+  </div>
+
+  <!-- 未登录时显示: 短信登录 -->
+  <div id="loginBox">
+    <p class="note">用深蓝 App 注册的手机号登录。账号凭证只保存在本机，不会经过任何第三方服务器。</p>
+    <div class="field"><label for="fMobile">手机号</label>
+      <input id="fMobile" type="tel" inputmode="numeric" maxlength="11" autocomplete="tel" placeholder="11 位手机号">
+      <div class="field-err" id="fMobileErr"></div></div>
+    <div class="field"><label for="fSmsCode">短信验证码</label>
+      <div class="captcha-row">
+        <input id="fSmsCode" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 位验证码">
+        <button class="btn ghost sms-btn" id="btnSendSms" disabled>获取验证码</button>
+      </div>
+      <div class="field-err" id="fSmsErr"></div></div>
+    <button class="btn" id="btnLogin" disabled>登录</button>
+    <button class="linklike" id="btnShowToken" type="button">已有访问令牌 (token)</button>
+    <div class="box" id="tokenBox" hidden>
+      <div class="field"><label for="fToken">深蓝访问令牌 (token)</label>
+        <input id="fToken" type="text" autocomplete="off" spellcheck="false" placeholder="粘贴 token">
+        <div class="field-err" id="fTokenErr"></div></div>
+      <button class="btn ghost" id="btnSave">用令牌连接</button>
+    </div>
+  </div>
+</div></div>
+<!-- 选车 (账号下有多辆车时) -->
+<div class="mask" id="mPick"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pickTitle">
+  <div class="sheet-head"><h3 id="pickTitle">选择车辆</h3></div>
+  <div id="pickList"></div>
+</div></div>
+
+<!-- 电价 -->
+<div class="mask" id="mTariff"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tariffTitle">
+  <div class="sheet-head"><h3 id="tariffTitle">电价时段</h3>
+    <button class="iconbtn" data-close aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+  <p class="note">每个时段填写起始小时、结束小时和电价。结束小时填 24 表示到当天结束，起始小时大于结束小时表示跨夜。</p>
+  <div id="tariffRows"></div>
+  <div class="err" id="tariffErr" style="font-size:12.5px;color:var(--red);margin-top:6px"></div>
+  <div class="actions">
+    <button class="btn ghost" id="btnTariffAdd">添加时段</button>
+    <button class="btn" id="btnTariffSave">保存</button>
+  </div>
+</div></div>
+
+<!-- 选月份 / 年份(行程页与充电页共用) -->
+<div class="mask" id="mPeriod"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="periodTitle">
+  <div class="sheet-head"><h3 id="periodTitle">选择月份</h3>
+    <button class="iconbtn" data-close aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+  <div class="pickyr" id="pickYears" role="tablist" aria-label="年份"></div>
+  <div class="pickmo" id="pickMonths" role="listbox" aria-label="月份"></div>
+</div></div>
+
+<!-- 电池容量 -->
+<div class="mask" id="mCap"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="capTitle">
+  <div class="sheet-head"><h3 id="capTitle">电池容量</h3>
+    <button class="iconbtn" data-close aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+  <p class="note">填写车辆动力电池的容量（kWh），可查阅随车资料或车辆配置表。填写后以你填的为准，优先于 App 的测算结果；点"清除"则改回使用测算值。</p>
+  <div class="field"><label for="fCap">电池容量 (kWh)</label>
+    <input type="number" id="fCap" inputmode="decimal" min="1" max="300" step="0.1" placeholder="例如 31.7" autocomplete="off">
+    <div class="field-err" id="fCapErr"></div></div>
+  <div class="actions">
+    <button class="btn ghost" id="btnCapClear">清除</button>
+    <button class="btn" id="btnCapSave">保存</button>
+  </div>
+</div></div>
+
+<!-- 关于 -->
+<div class="mask" id="mAbout"><div class="sheet about" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+  <div class="sheet-head"><h3 id="aboutTitle">关于</h3>
+    <button class="iconbtn" data-close aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+  <div class="about-hero">
+    <svg class="about-logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="16"/><path d="M24 3v3M24 42v3M3 24h3M42 24h3M9.2 9.2l2.1 2.1M36.7 36.7l2.1 2.1M38.8 9.2l-2.1 2.1M11.3 36.7l-2.1 2.1"/><path class="bolt" d="M26.5 13 18 26h6l-2.5 9L30 22h-6z"/></svg>
+    <h2>车辆账本</h2>
+    <p class="about-sub">CarLedger · 深蓝车主的行车与充电账本</p>
+    <p class="about-ver num" id="aboutVersion">版本 --</p>
+    <p class="about-desc">登录深蓝账号，在本机查看车况、行程、充电和电池。数据直接来自深蓝云端，只读不控车。</p>
+    <button class="btn" id="btnAboutStar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></svg><span>去 GitHub 点个 Star</span></button>
+  </div>
+  <div class="about-sec">
+    <div class="sec-title"><span>更新内容</span><small id="aboutDate"></small></div>
+    <div class="about-card"><ul class="about-log" id="aboutLog"></ul></div>
+  </div>
+  <div class="about-sec">
+    <div class="sec-title"><span>链接</span></div>
+    <div class="about-card">
+    <div class="about-link" data-about="repo" role="button" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6 3 12l5 6"/><path d="M16 6l5 6-5 6"/><path d="m14 4-4 16"/></svg><span><b>GitHub 仓库</b><small>ZoeyTwo/carledger · 源码与说明</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></div>
+
+    <div class="about-link" data-about="issues" role="button" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="5"/><path d="M12 8V6a2 2 0 0 1 2-2h1M9.5 9.5 6 6M14.5 9.5 18 6"/><path d="M9 18v3M15 18v3"/></svg><span><b>问题反馈</b><small>在 GitHub 提交 Issue</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></div>
+
+    <div class="about-link" data-about="share" role="button" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.6M8.2 13.2l7.6 4.6"/></svg><span><b>分享给朋友</b><small>把车辆账本推荐给其他深蓝车主</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></div>
+
+    <div class="about-link" data-about="license" role="button" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M4 7v14h12"/></svg><span><b>开源许可</b><small>MIT License</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></div>
+
+    </div>
+  </div>
+  <div class="about-sec">
+    <div class="sec-title"><span>隐私</span></div>
+    <div class="about-card"><p class="about-note">账号凭证经 Android 系统加密存储保护，只保存在本机；换机或清除应用数据后需要重新登录。<br>所有数据直接从深蓝云端读取，不经过任何第三方服务器，不含统计、广告或崩溃上报。<br>App 只查看数据，不提供任何控车功能。</p></div>
+  </div>
+  <p class="about-copy">© 2026 ZoeyTwo · 数据仅保存在本机</p>
+</div></div>
+
+<!-- 确认 -->
+<div class="mask" id="mConfirm"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div class="sheet-head"><h3 id="confirmTitle"></h3>
+    <button class="iconbtn" data-close aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+  <p class="note" id="confirmText"></p>
+  <div class="actions">
+    <button class="btn ghost" data-close>取消</button>
+    <button class="btn" id="btnConfirmOk">确认</button>
+  </div>
+</div></div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="deepal.js"></script>
+<script src="store.js"></script>
+<script src="ledger.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

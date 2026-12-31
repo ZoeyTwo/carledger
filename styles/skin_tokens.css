@@ -1,0 +1,146 @@
+/* ---------- 车辆账本 · 六套主题 ----------
+   每套主题是一副完整的外貌: 自己的底色与材质、字体气质、线条语言、强调色, 不是换颜色。
+   主题自带浅色或深色(脚本按主题设置 data-theme), 不跟随系统。
+   强调色(--green, 沿用旧变量名)只放在数据上: 电量数字、柱状图、进度条。
+
+   账页 ledger      浅  米白纸面, 宋体数字, 墨色表格线, 数据用墨蓝
+   石面 stone       浅  哑光浅石, 圆润的石板靠阴影浮起, 没有边线
+   仪表 instrument  深  纯黑, 大而细的数字, 靠明暗分层, 一处仪表绿
+   凭条 receipt     深  暖黑纸带, 等宽数字, 虚线分隔, 锯齿边, 只有一种墨色
+   玻璃 glass       深  冷蓝黑底, 半透明面板, 边缘高光, 只有真正的浮层才模糊
+   金属 metal       深  暗铜色拉丝面板, 小圆角, 暖色数字 */
+
+/* ===== 与主题无关的公共变量 ===== */
+:root {
+  --f-ui:-apple-system,"PingFang SC","HarmonyOS Sans SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+  --sb:env(safe-area-inset-top,0px); --nb:env(safe-area-inset-bottom,0px);
+  --nav-h:56px; --tap:44px;
+  --move:.2s; --ease:cubic-bezier(.2,.7,.2,1);
+  /* 脚本直接引用的变量名 */
+  --amber:var(--warn); --red:var(--neg); --bar-sel:var(--green); --green-soft:var(--active); --red-soft:var(--neg-bg);
+}
+
+/* 每套主题都要定义同一组变量:
+   --page 页面底色(可以是材质)  --bg0 纯色底  --bg1 顶栏底  --card-bg 卡片(可以是材质)  --card-solid 卡片的纯色版(描边用)
+   --card2 卡片里再嵌一层  --card-line 卡片边线  --rule 分隔线(线条语言)  --line 其它细线
+   --green 数据色  --pos/--neg/--warn 状态色  --r 卡片圆角  --r-in 卡片内小件的圆角  --hero 合计数字字号  --hero-w 合计数字字重
+   --shadow 卡片阴影与边缘高光  --f-num 数字字体  --sheet-bg 浮层底  --sheet-r 浮层圆角  --blur 浮层模糊  --blur-top 顶栏与底栏模糊 */
+
+/* ---------- 账页: 米白纸面, 宋体数字, 墨色表格线 ---------- */
+html[data-skin="ledger"] {
+  --page:#F6F3EC; --bg0:#F6F3EC; --bg1:#F6F3EC;
+  --card-bg:#FFFDF8; --card-solid:#FFFDF8; --card2:#EFE9DC; --card-line:#D3CBB8; --inset-line:#D3CBB8;
+  --rule:1px solid var(--line); --line:#DCD5C5; --line2:#1F1B16;
+  --txt:#1F1B16; --muted:#6A6153; --muted2:#7D7365;
+  --chip-bg:#ECE7DA; --chip-ok-txt:var(--txt); --on-accent:#ffffff;
+  --track:#E3DDCF; --axis:#DCD5C5; --active:#EAE4D7; --nav-bg:#F6F3EC; --mask:rgba(31,27,22,.45);
+  --toast-bg:#1F1B16; --toast-txt:#F6F3EC; --bar-dim:#D3CBB9; --btn-off-bg:#EAE4D7; --btn-off-txt:#7D7365;
+  --input-ph:#A2988A;
+  --pos:#1B6B3A; --neg:#B3261E; --warn:#8A4500; --pos-bg:#E3F3E9; --neg-bg:#FBE7E4; --warn-bg:#FBEFDC;
+  --green:#2F4A8A;
+  --r:3px; --r-in:2px; --hero:28px; --hero-w:600; --shadow:none; --f-num:serif;
+  --sheet-bg:#F6F3EC; --sheet-r:12px; --blur:none; --blur-top:none;
+  --white-card:var(--card2); --white-txt:var(--txt); --white-muted:var(--muted);
+  color-scheme:light;
+}
+
+/* ---------- 石面: 哑光浅石, 石板靠阴影浮起 ---------- */
+html[data-skin="stone"] {
+  --page:#E6E3DB;
+  --bg0:#E6E3DB; --bg1:#E6E3DB;
+  --card-bg:#F3F1EB; --card-solid:#F3F1EB; --card2:#E9E6DE; --card-line:#F3F1EB; --inset-line:#D2CDC1;
+  --rule:1px solid #DDD9CF; --line:#D6D2C8;
+  --txt:#2B2925; --muted:#64605A; --muted2:#76716A;
+  --chip-bg:#E1DED5; --chip-ok-txt:var(--txt); --on-accent:#ffffff;
+  --track:#DCD8CE; --axis:#D2CEC4; --active:#DAD6CB; --nav-bg:#E6E3DB; --mask:rgba(43,41,37,.45);
+  --toast-bg:#2B2925; --toast-txt:#F3F1EB; --bar-dim:#CFCCC2; --btn-off-bg:#DFDBD1; --btn-off-txt:#76716A;
+  --input-ph:#9A958B;
+  --pos:#2F6B3C; --neg:#B3261E; --warn:#8A4500; --pos-bg:#E3F1E6; --neg-bg:#F9E5E2; --warn-bg:#F8ECD8;
+  --green:#52702D;
+  --r:18px; --r-in:12px; --hero:30px; --hero-w:600; --f-num:var(--f-ui);
+  --shadow:inset 0 1px 0 rgba(255,255,255,.75), 0 10px 22px -10px rgba(62,56,42,.28);
+  --sheet-bg:#EDEBE4; --sheet-r:22px; --blur:none; --blur-top:none;
+  --white-card:var(--card2); --white-txt:var(--txt); --white-muted:var(--muted);
+    --line2:#2B2925;
+color-scheme:light;
+}
+
+/* ---------- 仪表: 纯黑, 大而细的数字, 靠明暗分层 ---------- */
+html[data-skin="instrument"] {
+  --page:#000000; --bg0:#000000; --bg1:#000000;
+  --card-bg:#0F0F10; --card-solid:#0F0F10; --card2:#1A1A1B; --card-line:transparent; --inset-line:transparent;
+  --rule:1px solid #000000; --line:#1C1C1E;
+  --txt:#F2F2F2; --muted:#9C9C9F; --muted2:#7C7C81;
+  --chip-bg:#1A1A1B; --chip-ok-txt:var(--txt); --on-accent:#000000;
+  --track:#242426; --axis:#1E1E20; --active:#1C1C1E; --nav-bg:#000000; --mask:rgba(0,0,0,.72);
+  --toast-bg:#F2F2F2; --toast-txt:#000000; --bar-dim:#2C2C2F; --btn-off-bg:#141415; --btn-off-txt:#7C7C81;
+  --input-ph:#6A6A6F;
+  --pos:#4CE07A; --neg:#FF6B6B; --warn:#F5B84A; --pos-bg:#0E2A17; --neg-bg:#331414; --warn-bg:#33260E;
+  --green:#4CE07A;
+  --r:6px; --r-in:4px; --hero:32px; --hero-w:300; --shadow:none; --f-num:var(--f-ui);
+  --sheet-bg:#0A0A0B; --sheet-r:14px; --blur:none; --blur-top:none;
+  --white-card:var(--card2); --white-txt:var(--txt); --white-muted:var(--muted);
+    --line2:#F2F2F2;
+color-scheme:dark;
+}
+
+/* ---------- 凭条: 暖黑纸带, 等宽数字, 虚线分隔 ---------- */
+html[data-skin="receipt"] {
+  --page:#141210; --bg0:#141210; --bg1:#141210;
+  --card-bg:#1D1A16; --card-solid:#1D1A16; --card2:#27231E; --card-line:transparent; --inset-line:transparent;
+  --rule:1px dashed #4A443A; --line:#4A443A;
+  --txt:#F1E9DC; --muted:#ADA291; --muted2:#8C8375;
+  --chip-bg:#2A2620; --chip-ok-txt:var(--txt); --on-accent:#141210;
+  --track:#2E2A24; --axis:#3C362D; --active:#2A2620; --nav-bg:#141210; --mask:rgba(10,9,7,.72);
+  --toast-bg:#F1E9DC; --toast-txt:#141210; --bar-dim:#36302A; --btn-off-bg:#221F1A; --btn-off-txt:#8C8375;
+  --input-ph:#70685B;
+  --pos:#7BD389; --neg:#FF8A80; --warn:#F2C14E; --pos-bg:#17261A; --neg-bg:#33201D; --warn-bg:#332914;
+  --green:#F1E9DC;
+  --r:0px; --r-in:0px; --hero:26px; --hero-w:700; --shadow:none; --f-num:monospace;
+  --sheet-bg:#141210; --sheet-r:0px; --blur:none; --blur-top:none;
+  --white-card:var(--card2); --white-txt:var(--txt); --white-muted:var(--muted);
+    --line2:#F1E9DC;
+color-scheme:dark;
+}
+
+/* ---------- 玻璃: 冷蓝黑底, 半透明面板, 边缘高光 ---------- */
+html[data-skin="glass"] {
+  --page:#0C1117; --bg0:#0C1117; --bg1:rgba(12,17,23,.82);
+  --card-bg:rgba(255,255,255,.075); --card-solid:#171E27; --card2:rgba(255,255,255,.06); --card-line:rgba(255,255,255,.09); --inset-line:rgba(255,255,255,.09);
+  --rule:1px solid rgba(255,255,255,.07); --line:rgba(255,255,255,.09);
+  --txt:#E8EEF6; --muted:#A5B2C1; --muted2:#8795A5;
+  --chip-bg:rgba(255,255,255,.08); --chip-ok-txt:var(--txt); --on-accent:#06121C;
+  --track:rgba(255,255,255,.1); --axis:rgba(255,255,255,.08); --active:rgba(255,255,255,.12); --nav-bg:rgba(12,17,23,.8);
+  --mask:rgba(3,7,12,.62);
+  --toast-bg:rgba(28,38,50,.94); --toast-txt:#E8EEF6; --bar-dim:rgba(255,255,255,.16); --btn-off-bg:rgba(255,255,255,.06);
+  --btn-off-txt:#8795A5; --input-ph:#707E8D;
+  --pos:#5FD9A0; --neg:#FF7A85; --warn:#F5C451;
+  --pos-bg:rgba(95,217,160,.14); --neg-bg:rgba(255,122,133,.14); --warn-bg:rgba(245,196,81,.14);
+  --green:#6CC8FF;
+  --r:18px; --r-in:12px; --hero:32px; --hero-w:500; --f-num:var(--f-ui);
+  --shadow:inset 0 1px 0 rgba(255,255,255,.1);
+  --sheet-bg:rgba(20,28,38,.95); --sheet-r:22px; --blur:blur(24px); --blur-top:blur(18px);
+  --white-card:var(--card2); --white-txt:var(--txt); --white-muted:var(--muted);
+    --line2:#E8EEF6;
+color-scheme:dark;
+}
+
+/* ---------- 金属: 暗铜色拉丝面板, 小圆角, 暖色数字 ---------- */
+html[data-skin="metal"] {
+  --page:#17120D; --bg0:#17120D; --bg1:#17120D;
+  --card-bg:linear-gradient(180deg, #271F17, #1C1611); --card-solid:#1F1913; --card2:#2A2119; --card-line:#3E3225; --inset-line:#352B20;  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+  --rule:1px solid #352B20; --line:#3E3225;
+  --txt:#F2E7D8; --muted:#B5A48D; --muted2:#91826B;
+  --chip-bg:#2C2319; --chip-ok-txt:var(--txt); --on-accent:#1B1510;
+  --track:#342A1E; --axis:#3A2F22; --active:#32281C; --nav-bg:#17120D; --mask:rgba(10,7,4,.72);
+  --toast-bg:#F2E7D8; --toast-txt:#17120D; --bar-dim:#3E3326; --btn-off-bg:#221B14; --btn-off-txt:#91826B;
+  --input-ph:#7C6E5A;
+  --pos:#8FD07A; --neg:#FF8A6B; --warn:#F2C14E; --pos-bg:#24301A; --neg-bg:#3A1F17; --warn-bg:#3A2E12;
+  --green:#F0A94A;
+  --r:3px; --r-in:2px; --hero:32px; --hero-w:600; --f-num:var(--f-ui);
+  --shadow:inset 0 1px 0 rgba(255,214,160,.14);
+  --sheet-bg:#1D1712; --sheet-r:6px; --blur:none; --blur-top:none;
+  --white-card:var(--card2); --white-txt:var(--txt); --white-muted:var(--muted);
+    --line2:#F0A94A;
+color-scheme:dark;
+}

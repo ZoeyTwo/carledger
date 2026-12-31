@@ -1,0 +1,321 @@
+
+/* ===== 公共组件: 布局与尺寸固定, 颜色/圆角/线条/字体全部取自当前主题 ===== */
+* { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+html,body { height:100%; }
+::-webkit-scrollbar { width:3px; height:3px; }
+::-webkit-scrollbar-thumb { background:var(--axis); border-radius:3px; }
+::-webkit-scrollbar-track { background:transparent; }
+body {
+  background:var(--bg0); color:var(--txt);
+  font:14px/1.5 var(--f-ui);
+  -webkit-font-smoothing:antialiased; overscroll-behavior-y:contain;
+}
+.num { font-variant-numeric:tabular-nums; font-feature-settings:"tnum"; }
+button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; min-height:var(--tap); }
+:focus-visible { outline:2px solid var(--txt); outline-offset:2px; }
+/* 动效只做反馈(按压、切换、选中), 只动 transform 与 opacity */
+@media (prefers-reduced-motion:reduce) { * { transition:none!important; animation:none!important; } }
+
+/* 卡片、石板、面板: 各主题在后面各自改写 */
+.card, .hero, .tile, .day, .empty, .acct, .pick, .pernav, .pickmo button, .iconbtn, .seg button, .swatch, .skin-opt {
+  background:var(--card-bg); border:1px solid var(--card-line);
+}
+
+/* ---------- 顶栏: 车名就是标题 ---------- */
+header.top {
+  position:sticky; top:0; z-index:20; padding:calc(var(--sb) + 12px) 16px 10px;
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  background:var(--bg1);
+}
+.top h1 { font-size:20px; font-weight:600; line-height:1.25; letter-spacing:-.01em; }
+.top .sub { font-size:12px; color:var(--muted); margin-top:2px; }
+.iconbtn {
+  width:var(--tap); height:var(--tap); border-radius:50%; display:grid; place-items:center; flex:none;
+  transition:transform .12s ease, background-color var(--move) ease;
+}
+.iconbtn svg { width:20px; height:20px; stroke:var(--txt); fill:none; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+.iconbtn:active { transform:scale(.92); background:var(--active); }
+.iconbtn.spin svg { animation:spin .9s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+#refreshing { display:none; position:fixed; top:calc(var(--sb) + 64px); left:50%; transform:translateX(-50%); z-index:35;
+  padding:6px 14px; border-radius:6px; background:var(--toast-bg); color:var(--toast-txt); font-size:12.5px; box-shadow:0 6px 20px rgba(0,0,0,.25); }  /* taste-skill-ignore: 提示条是真正的浮层 */
+#refreshing.show { display:block; }
+
+/* ---------- 页面 ---------- */
+main { padding:0 16px calc(var(--nav-h) + var(--nb) + 24px); }
+.page { display:none; }
+.page.active { display:block; animation:page-in var(--move) var(--ease) both; }
+@keyframes page-in { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+.sec-title { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:24px 2px 10px; font-size:14px; font-weight:600; }
+.sec-title small { font-size:12px; font-weight:400; color:var(--muted); white-space:nowrap; }
+.sec-title.hide { display:none; }
+#pg-data > .sec-title:first-child, #pg-home > .sec-title:first-of-type { margin-top:20px; }
+
+/* ---------- 三个合计数: 一块, 用主题的线条分隔 ---------- */
+.hero { display:grid; grid-template-columns:repeat(3,1fr); border-radius:var(--r); margin-top:12px; overflow:hidden; }
+.hero .cell { padding:14px 8px 12px; text-align:center; min-width:0; }
+.hero .cell + .cell { border-left:var(--rule); }
+.hero .v { font-family:var(--f-num); font-size:var(--hero); font-weight:var(--hero-w); line-height:1.15; letter-spacing:-.02em; white-space:nowrap; }
+.hero .v.g { color:var(--green); }
+.hero .v em { font-style:normal; font-family:var(--f-ui); font-size:13px; font-weight:400; color:var(--muted); margin-left:2px; letter-spacing:0; }
+.hero .v.g em { color:var(--muted); }
+.hero .k { font-size:12px; color:var(--muted); margin-top:4px; white-space:nowrap; }
+
+/* ---------- 四格 (胎压 / 环境): 数字在上、名称在下, 铺满整行 ---------- */
+.grid4 { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; }
+.grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; }
+.wcell { padding:10px 4px 9px 12px; text-align:left; border-radius:var(--r-in); }
+.wcell .v { font-family:var(--f-num); font-size:18px; font-weight:600; line-height:1.2; color:var(--white-txt); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.wcell .v em { font-style:normal; font-family:var(--f-ui); font-size:12px; font-weight:400; color:var(--white-muted); margin-left:1px; }
+.wcell .k { font-size:12px; color:var(--white-muted); margin-top:3px; }
+
+/* ---------- 卡片 ---------- */
+.card { border-radius:var(--r); padding:16px; box-shadow:var(--shadow); /* taste-skill-ignore: 石面石板/玻璃/金属面板的材质; 账页、仪表、凭条里 --shadow 为 none */ }
+.card.light { background:var(--card2); border:0; box-shadow:none; color:var(--white-txt); padding:10px 8px; }
+.card.light .kv span, .card.light .k { color:var(--white-muted); }
+.card-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+.card-head h2 { font-size:14px; font-weight:600; }
+.kv { display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:10px 0; border-bottom:var(--rule); font-size:14px; }
+.kv:last-child { border-bottom:0; }
+.kv span { color:var(--muted); }
+.kv b { font-weight:500; text-align:right; font-variant-numeric:tabular-nums; }
+.kv b:empty { display:none; }
+/* 还没有数值时显示的短横(脚本给文字正好是 "--" 的元素加 .missing): 灰色、正常字重 */
+.missing { color:var(--muted2) !important; font-weight:400 !important; }
+
+/* ---------- 状态标记: 浅底深字的小胶囊 ---------- */
+.chip { font-size:12px; padding:2px 9px; border-radius:999px; background:var(--chip-bg); color:var(--muted); white-space:nowrap; font-weight:500; }
+.chip.ok { background:var(--pos-bg); color:var(--pos); }
+.chip.warn { background:var(--warn-bg); color:var(--warn); }
+.chip.bad { background:var(--neg-bg); color:var(--neg); }
+
+/* ---------- 四格状态(门窗锁) ---------- */
+.tiles { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+/* 充电枪接上时多出第 5 格(容器带 n5): 3 + 2 两行铺满, 文字不折行。WebView 103 不支持 :has(), 所以数量由脚本标在容器上 */
+.tiles.n5 { grid-template-columns:repeat(6,1fr); }
+.tiles.n5 > .tile:nth-child(-n+3) { grid-column:span 2; }
+.tiles.n5 > .tile:nth-child(n+4) { grid-column:span 3; }
+.tile { border-radius:var(--r); padding:12px 4px 10px; text-align:center; box-shadow:var(--shadow); /* taste-skill-ignore: 石面石板/玻璃/金属面板的材质; 账页、仪表、凭条里 --shadow 为 none */ }
+.tile svg { width:20px; height:20px; fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+.tile.ok svg { stroke:var(--txt); }
+.tile.bad { border-color:var(--neg); }
+.tile.bad svg { stroke:var(--neg); }
+.tile.bad .t { color:var(--neg); font-weight:600; }
+.tile .t { font-size:12px; color:var(--muted); margin-top:6px; }
+
+/* ---------- 进度条 ---------- */
+.bar { height:6px; border-radius:99px; background:var(--track); overflow:hidden; margin:12px 0 8px; }
+.bar i { display:block; height:100%; border-radius:99px; background:var(--green); transition:width .3s ease; }
+.scale { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); }
+
+/* ---------- 键值行 / 记录 ---------- */
+.row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 0; border-bottom:var(--rule); }
+.row:last-child { border-bottom:0; }
+.row .l { min-width:0; flex:1; }
+.row .t1 { font-size:14px; }
+.row .t2 { font-size:12px; color:var(--muted); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.row .r { text-align:right; flex:none; white-space:nowrap; }
+.row .r b { font-weight:600; font-size:15px; }
+.row .r small { font-size:12px; color:var(--muted); margin-left:3px; }
+
+.day { border-radius:var(--r); padding:0 12px; margin-bottom:10px; box-shadow:var(--shadow); /* taste-skill-ignore: 石面石板/玻璃/金属面板的材质; 账页、仪表、凭条里 --shadow 为 none */ }
+.day-head { display:flex; justify-content:space-between; align-items:baseline; padding:11px 0 2px; }
+.day-head b { font-size:13px; font-weight:600; }
+.day-head span { font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+.ev { display:flex; align-items:center; gap:8px; padding:11px 0; }
+.ev + .ev { border-top:var(--rule); }
+.ev .time { flex:none; white-space:nowrap; font-size:13px; font-variant-numeric:tabular-nums; }
+.ev .time i { font-style:normal; color:var(--muted2); padding:0 3px; }
+/* 中间一栏(时长/均速/能耗), 三行。行宽按 "能耗 00.0 kWh/100km" 留足; 实在放不下时折行, 不裁字 */
+.ev .meta { flex:1; min-width:0; font-size:12px; line-height:1.5; color:var(--muted); }
+.ev .meta span { display:block; }
+.ev .meta b { font-weight:500; color:var(--txt); }
+.ev .val { flex:none; min-width:74px; text-align:right; font-variant-numeric:tabular-nums; }
+.ev .val b { font-size:16px; font-weight:600; }
+.ev .val small { font-size:12px; color:var(--muted); margin-left:2px; }
+.ev .val em { display:block; font-style:normal; font-size:12px; color:var(--muted); }
+.tag { display:inline-block; font-size:12px; padding:0 8px; border-radius:999px; background:var(--chip-bg); color:var(--muted); margin-right:8px; }
+/* 没有记录 / 还在同步: 保留在卡片里, 一句话, 不加插图 */
+.empty { border-radius:var(--r); text-align:center; color:var(--muted); font-size:13px; padding:18px 12px; line-height:1.7; margin-top:8px; box-shadow:var(--shadow); /* taste-skill-ignore: 石面石板/玻璃/金属面板的材质; 账页、仪表、凭条里 --shadow 为 none */ }
+.empty strong { display:block; color:var(--txt); font-size:14px; margin-bottom:4px; font-weight:600; }
+
+/* ---------- 分段控件 ---------- */
+.seg { display:flex; gap:6px; margin:12px 0 10px; }
+.seg button { flex:1; border-radius:var(--r-in); color:var(--muted); font-size:13px; }
+.seg button.on { background:var(--active); color:var(--txt); font-weight:600; border-color:transparent; }
+
+/* ---------- 下拉刷新 ---------- */
+.pulldown { position:relative; }
+.pulldown .pull-hint { position:absolute; left:0; right:0; top:-52px; height:52px; display:flex; align-items:center; justify-content:center;
+  font-size:12.5px; color:var(--muted); pointer-events:none; }
+.pulltrack { touch-action:pan-y; }
+
+/* ---------- 期间选择(行程 / 充电页) ---------- */
+.perbar { display:flex; align-items:center; gap:8px; margin:12px 0 0; }
+.perbar .seg { flex:none; display:flex; position:relative; margin:0; background:var(--chip-bg); border:0; border-radius:var(--r-in); padding:2px; }
+.perbar .seg::before { content:''; position:absolute; top:2px; bottom:2px; left:2px; width:calc(50% - 2px); border-radius:var(--r-in);
+  background:var(--card-solid); transition:transform var(--move) var(--ease); }
+.perbar .seg[data-on="year"]::before { transform:translateX(100%); }
+.perbar .seg button { position:relative; z-index:1; flex:none; min-height:36px; padding:0 14px; border:0; background:none; color:var(--muted); font-size:13px; transition:color var(--move) ease; }
+.perbar .seg button.on { background:none; color:var(--txt); font-weight:600; }
+.pernav { flex:1; min-width:0; display:flex; align-items:center; border-radius:var(--r-in); }
+.pernav .ptitle { flex:1; display:flex; align-items:center; justify-content:center; gap:5px; min-height:42px; font-size:15px; font-weight:600; color:var(--txt); white-space:nowrap; font-variant-numeric:tabular-nums; }
+.pernav .ptitle svg { width:14px; height:14px; stroke:var(--muted); fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.pernav .pbtn { flex:none; width:42px; height:42px; min-height:42px; display:grid; place-items:center; color:var(--muted); border-radius:var(--r-in); }
+.pernav .pbtn svg { width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.pernav .pbtn:disabled { opacity:.3; }
+.pernav .pbtn:active:not(:disabled) { background:var(--active); color:var(--txt); }
+
+/* 月份选择器 */
+.pickyr { display:flex; gap:8px; overflow-x:auto; margin:4px 0 14px; padding-bottom:2px; scrollbar-width:none; }
+.pickyr::-webkit-scrollbar { display:none; }
+.pickyr button { flex:none; min-height:36px; padding:0 16px; border-radius:var(--r-in); background:var(--chip-bg); color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
+.pickyr button.on { background:var(--txt); color:var(--bg0); font-weight:600; }
+.pickmo { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.pickmo button { min-height:52px; border-radius:var(--r-in); font-size:14px; color:var(--txt); transition:background-color var(--move) ease, border-color var(--move) ease; }
+.pickmo button small { display:block; font-size:12px; font-weight:400; color:var(--muted); margin-top:1px; }
+.pickmo button.none { color:var(--muted); }
+.pickmo button.cur { background:var(--active); border-color:var(--txt); font-weight:600; }
+
+/* ---------- 图表 ---------- */
+.chart { width:100%; height:auto; display:block; }
+.chart .axis { stroke:var(--axis); stroke-width:1; }
+.chart text { fill:var(--muted); font-size:10.5px; font-variant-numeric:tabular-nums; font-family:var(--f-ui); }
+/* 选中的柱子是数据色原色(--bar-sel), 其它柱子是同一个颜色加 55% 不透明度(.bar-rest)。
+   用 fill-opacity 而不是 color-mix: 手机的 WebView 是 103, 不支持 color-mix */
+.chart rect { transition:fill var(--move) ease, fill-opacity var(--move) ease; }
+.chart rect.bar-rest { fill:var(--green); fill-opacity:.55; }
+.chart .axis.base { stroke:var(--muted2); }               /* 基线比网格线略重 */
+.chart .bar-km { fill:var(--green); }
+.chart .line-soc { fill:none; stroke:var(--green); stroke-width:1.8; stroke-linejoin:round; }
+.chart .hit { fill:transparent; }
+.chart .sel { fill:var(--green); }
+.chart .dot { fill:var(--green); stroke:var(--card-solid); stroke-width:2; }
+.chart.touch { touch-action:pan-y; }
+.chart-tip { min-height:20px; margin-bottom:6px; font-size:12.5px; color:var(--muted); text-align:center; font-variant-numeric:tabular-nums; }
+.chart-tip b { color:var(--txt); font-weight:600; }
+/* 图表下面紧跟的按钮("查看某月的行程")与卡片之间留出间隔 */
+#cGo { margin-top:8px; }
+#cGo .btn.ghost { margin-top:0; }
+
+/* ---------- 底部导航 ---------- */
+nav.tabbar {
+  position:fixed; left:0; right:0; bottom:0; z-index:30; height:calc(var(--nav-h) + var(--nb));
+  padding:6px 8px calc(var(--nb) + 6px); display:grid; grid-template-columns:repeat(5,1fr); gap:4px;
+  background:var(--nav-bg); border-top:var(--rule);
+}
+nav.tabbar button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; border-radius:var(--r-in);
+  color:var(--muted); font-size:11.5px; transition:color var(--move) ease, background-color var(--move) ease, transform .12s ease; }
+nav.tabbar button svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+nav.tabbar button:active { transform:scale(.94); }
+nav.tabbar button.on { color:var(--txt); background:var(--active); font-weight:600; }
+
+/* ---------- 弹层 / 表单 ---------- */
+.mask { position:fixed; left:0; right:0; top:0; bottom:var(--kb, 0px); z-index:40; background:var(--mask); display:none; align-items:flex-end; justify-content:center; transition:bottom .12s ease; }
+.mask.show { touch-action:none; }   /* 打开期间手势只交给面板, 不传给后面的页面 */
+html.sheet-open { overflow:hidden; }   /* 有弹层打开时页面从根上不能滚动 */
+.mask.show { display:flex; }
+.sheet { overscroll-behavior:contain; }
+.sheet { width:100%; max-width:520px; max-height:calc(100vh - var(--kb, 0px) - 28px); overflow:auto; background:var(--sheet-bg); color:var(--txt);
+  border-radius:var(--sheet-r) var(--sheet-r) 0 0; padding:0 20px calc(var(--nb) + 22px); animation:up .22s var(--ease); }
+@keyframes up { from { transform:translateY(28px); opacity:0; } to { transform:none; opacity:1; } }
+.sheet-head { position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between; margin:0 -20px 6px; padding:14px 20px 8px;
+  background:var(--sheet-bg); }
+.sheet-head .iconbtn { background:transparent; border-color:transparent; }
+#mSettings.gate .sheet-head .iconbtn { display:none; }   /* 登录面板不能被关闭, 所以不显示关闭按钮(显示一个点了没反应的按钮更糟) */
+.sheet p.note { font-size:13px; color:var(--muted); line-height:1.7; margin:8px 0 14px; }
+.sheet p.note { -webkit-user-select:none; user-select:none; }   /* 长按说明文字没有可复制的内容, 只会弹出系统的选择菜单 */
+
+/* ---------- 关于 ---------- */
+.about-row { display:flex; align-items:center; gap:10px; min-height:var(--tap); margin-top:18px; padding:0 4px; font-size:14px; cursor:pointer; }
+.about-row small { margin-left:auto; color:var(--muted); font-size:12px; }
+.about-row svg { width:16px; height:16px; fill:none; stroke:var(--muted); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.about-row:active { opacity:.6; }
+
+.about-hero { padding:22px 0 4px; text-align:center; }
+.about-logo { width:64px; height:64px; fill:none; stroke:var(--txt); stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+.about-logo .bolt { fill:var(--green); stroke:var(--green); stroke-width:1; }
+.about-hero h2 { font-size:22px; font-weight:600; line-height:1.3; margin-top:10px; }
+.about-sub { font-size:13px; color:var(--muted); margin-top:2px; }
+.about-ver { font-size:12px; color:var(--muted); margin-top:6px; }
+.about-desc { font-size:13px; line-height:1.7; color:var(--muted); margin:12px auto 16px; max-width:300px; }
+#btnAboutStar { display:flex; align-items:center; justify-content:center; gap:8px; }
+#btnAboutStar svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linejoin:round; }
+
+.about-sec .sec-title { margin-top:24px; }
+.about-card { border-radius:var(--r); padding:0 14px; box-shadow:var(--shadow); /* taste-skill-ignore: 与设置页的其他面板相同, 石面/玻璃/金属的材质 */ }
+.about-log { list-style:none; padding:4px 0; }
+.about-log li { position:relative; padding:6px 0 6px 14px; font-size:13px; line-height:1.6; }
+.about-log li::before { content:""; position:absolute; left:2px; top:14px; width:4px; height:4px; border-radius:50%; background:var(--muted); }
+.about-link { display:flex; align-items:center; gap:12px; min-height:52px; padding:8px 0; cursor:pointer; border-bottom:var(--rule); }
+.about-link:last-child { border-bottom:0; }
+.about-link > svg { flex:none; width:20px; height:20px; fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+.about-link > svg:last-child { width:16px; height:16px; stroke-width:2; }
+.about-link:active { opacity:.6; }
+.about-link span { flex:1; min-width:0; }
+.about-link b { display:block; font-size:14px; font-weight:500; line-height:1.4; }
+.about-link small { display:block; font-size:12px; color:var(--muted); line-height:1.5; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.about-note { padding:14px 0; font-size:13px; line-height:1.75; color:var(--muted); }
+.about-copy { padding:22px 0 6px; text-align:center; font-size:12px; color:var(--muted); }
+.field { margin:14px 0; }
+.field label { display:block; font-size:13px; font-weight:500; color:var(--txt); margin-bottom:7px; }
+.field input {
+  width:100%; min-height:46px; padding:0 14px; border-radius:var(--r-in); border:1px solid var(--line);
+  background:var(--card-bg); color:var(--txt); font:inherit; font-size:15px;
+}
+.field input::placeholder { color:var(--input-ph); opacity:1; }
+.field input:focus { outline:none; border-color:var(--muted); }
+.field-err { font-size:12.5px; color:var(--neg); margin-top:6px; min-height:18px; }
+.acct { border-radius:var(--r); padding:0 14px; margin-top:12px; box-shadow:var(--shadow); /* taste-skill-ignore: 石面石板/玻璃/金属面板的材质; 账页、仪表、凭条里 --shadow 为 none */ }
+.btn { width:100%; min-height:48px; border-radius:var(--r-in); background:var(--txt); color:var(--bg0); font-weight:600; font-size:15px; transition:transform .12s ease; }
+.btn:active { transform:scale(.985); }
+.btn:disabled { background:var(--btn-off-bg); color:var(--btn-off-txt); font-weight:500; }
+/* 描边按钮: 只有文字, 不加边框 */
+.btn.ghost { background:transparent; color:var(--green); border:0; margin-top:8px; font-weight:600; }
+.btn.ghost:disabled { background:transparent; color:var(--btn-off-txt); }
+.btn.danger { background:transparent; color:var(--neg); border:1px solid var(--neg); margin-top:8px; }
+.btn.danger:disabled { background:transparent; color:var(--btn-off-txt); border-color:var(--line); }
+.actions { display:flex; gap:12px; margin-top:16px; }
+.actions .btn { margin:0; }
+
+/* ---------- 登录 ---------- */
+.captcha-row { display:flex; gap:10px; align-items:stretch; }
+.captcha-row input { flex:1; min-width:0; }
+.captcha-img { flex:none; width:129px; min-height:var(--tap); padding:4px 8px; border-radius:var(--r-in); border:1px solid var(--line); background:#f2f5f1; display:grid; place-items:center; }
+.captcha-img img { width:86px; height:22px; display:block; }
+.sms-btn { flex:none; width:auto; margin:0; padding:0 16px; min-height:var(--tap); font-size:13.5px; }
+.linklike { width:100%; min-height:40px; margin-top:10px; font-size:13px; color:var(--muted); text-decoration:underline; text-underline-offset:3px; }
+.box[hidden], #acctBox[hidden] { display:none; }
+
+/* ---------- 电价编辑行 ---------- */
+.trow { display:flex; align-items:center; gap:8px; margin:10px 0; color:var(--muted); font-size:13px; }
+.trow input { width:52px; min-height:44px; text-align:center; border-radius:var(--r-in); border:1px solid var(--line); background:var(--card-bg); color:var(--txt); font:inherit; font-size:15px; }
+.trow input:nth-of-type(3) { width:68px; }
+.trow .iconbtn { width:44px; height:44px; margin-left:auto; }
+
+/* ---------- 选车 ---------- */
+.pick { width:100%; display:flex; flex-direction:column; align-items:flex-start; gap:3px; padding:8px 14px; margin:6px 0; border-radius:var(--r-in); text-align:left; box-shadow:var(--shadow); /* taste-skill-ignore: 石面石板/玻璃/金属面板的材质; 账页、仪表、凭条里 --shadow 为 none */ }
+.pick b { font-size:15px; font-weight:600; }
+.pick span { font-size:12.5px; color:var(--muted); }
+
+/* ---------- 主题选择: 两列, 每项是一张该主题的小样 ---------- */
+#skinList { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+.skin-opt {
+  display:flex; flex-direction:column; align-items:stretch; gap:8px; min-height:0; padding:8px; text-align:left;
+  background:var(--card-bg); border:1px solid var(--card-line); border-radius:var(--r-in); box-shadow:var(--shadow); /* taste-skill-ignore: 石面石板/玻璃/金属面板的材质; 账页、仪表、凭条里 --shadow 为 none */
+  transition:border-color var(--move) ease, transform .12s ease;
+}
+.skin-opt:active { transform:scale(.985); }
+.skin-opt[aria-checked="true"] { border-color:var(--txt); }
+.skin-opt > span { display:flex; flex-direction:column; padding:0 2px 2px; }
+.skin-opt b { font-size:14px; font-weight:600; color:var(--txt); line-height:1.3; }
+.skin-opt small { font-size:11.5px; line-height:1.4; color:var(--muted); }
+/* 小样: 一块该主题的底色, 上面是它的大数字、两条记录线和一个数据色点, 固定使用各自主题的变量, 不随当前主题变化 */
+.pv { display:flex; flex-direction:column; gap:7px; height:76px; padding:10px 10px 8px; border-radius:var(--pvr); background:var(--pvg); font-style:normal; overflow:hidden; }
+.pv b { font-family:var(--pvf); font-size:var(--pvh); font-weight:var(--pvw); line-height:1; color:var(--pvt); font-variant-numeric:tabular-nums; }
+.pv s { display:block; height:1px; background:var(--pvt); opacity:.22; text-decoration:none; }
+.pv s:first-of-type { opacity:.45; }
+.pv { position:relative; }
+/* 右上角是该主题数据色的一小段进度条(元素里的文字只是占位, 裁到可视区域外, 否则会和色条重叠) */
+.pv u { position:absolute; right:10px; top:12px; width:26px; height:6px; border-radius:99px; background:var(--pva); text-decoration:none; overflow:hidden; }
+.pv u { text-indent:40px; white-space:nowrap; }

@@ -1,0 +1,169 @@
+
+/* ===== 各主题的专属规则: 只改写"长相"(材质、字体、线条、形状), 布局与尺寸不变 ===== */
+
+/* ---------- 账页: 一页竖线分栏的账簿 ----------
+   卡片是纸上的表格: 没有圆角, 外框是细墨线, 合计行上下是重墨线, 数字用宋体 */
+html[data-skin="ledger"] body {
+  background:var(--page);
+}
+html[data-skin="ledger"] .card, html[data-skin="ledger"] .hero, html[data-skin="ledger"] .day, html[data-skin="ledger"] .empty, html[data-skin="ledger"] .acct {
+  border:1px solid var(--line); box-shadow:none;
+}
+html[data-skin="ledger"] .hero .v { font-family:serif; font-variant-numeric:lining-nums tabular-nums; }
+html[data-skin="ledger"] .sec-title { align-items:center; border-bottom:2px solid var(--line2); padding-bottom:6px; letter-spacing:.04em; }
+html[data-skin="ledger"] .sec-title small, html[data-skin="ledger"] .sec-title .chip { letter-spacing:0; }
+html[data-skin="ledger"] .kv b, html[data-skin="ledger"] .row .r b, html[data-skin="ledger"] .ev .val b, html[data-skin="ledger"] .wcell .v, html[data-skin="ledger"] .chart-tip { font-family:serif; }
+html[data-skin="ledger"] .pernav .ptitle, html[data-skin="ledger"] .pickyr button, html[data-skin="ledger"] .pickmo button { font-family:serif; }
+html[data-skin="ledger"] .card.light { border:1px solid var(--line); }
+html[data-skin="ledger"] .tile, html[data-skin="ledger"] .iconbtn, html[data-skin="ledger"] .pernav, html[data-skin="ledger"] .pick, html[data-skin="ledger"] .pickmo button { border:1px solid var(--line); box-shadow:none; }
+html[data-skin="ledger"] .btn, html[data-skin="ledger"] .field input, html[data-skin="ledger"] .seg button, html[data-skin="ledger"] .perbar .seg, html[data-skin="ledger"] .trow input { border-radius:2px; }
+html[data-skin="ledger"] .chip, html[data-skin="ledger"] .tag { border-radius:2px; }
+html[data-skin="ledger"] nav.tabbar { border-top:2px solid var(--line2); }
+html[data-skin="ledger"] nav.tabbar button.on { background:transparent; color:var(--green); box-shadow:inset 0 -2px 0 var(--green); }  /* taste-skill-ignore: 这里的阴影是用来画 2px 下划线, 不是阴影 */
+html[data-skin="ledger"] .sheet { border-radius:0; border-top:2px solid var(--line2); }
+html[data-skin="ledger"] .stale { border:1px solid var(--warn); background:transparent; border-radius:2px; }
+
+/* ---------- 石面: 哑光石板浮在浅石上 ----------
+   没有边线, 大圆角, 靠上缘一线亮、下方一团柔影分层; 文字圆一些, 数字粗 */
+html[data-skin="stone"] body { background:var(--page); }
+html[data-skin="stone"] .card, html[data-skin="stone"] .hero, html[data-skin="stone"] .tile, html[data-skin="stone"] .day, html[data-skin="stone"] .empty, html[data-skin="stone"] .acct, html[data-skin="stone"] .pick {  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+  border:0; box-shadow:var(--shadow); /* taste-skill-ignore: 主题的材质本身(面板上缘高光/石板浮起), 或用内嵌线画描边, 不是装饰 */
+}
+html[data-skin="stone"] .card.light { background:var(--card-bg); box-shadow:var(--shadow); padding:8px 6px; }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="stone"] .wcell { background:var(--card2); box-shadow:inset 0 1px 0 rgba(255,255,255,.6); }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="stone"] .kv, html[data-skin="stone"] .row, html[data-skin="stone"] .ev + .ev { border-bottom-color:#DAD6CC; }
+html[data-skin="stone"] .sec-title { padding-left:6px; }
+html[data-skin="stone"] .sec-title small { font-size:12.5px; }
+html[data-skin="stone"] .hero { overflow:hidden; }
+html[data-skin="stone"] .hero .cell + .cell { border-left:1px solid #DAD6CC; }
+html[data-skin="stone"] .iconbtn { border:0; box-shadow:var(--shadow); }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="stone"] .pernav { border:0; box-shadow:none; background:var(--card2); }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="stone"] .perbar .seg::before { background:var(--card-bg); box-shadow:0 1px 3px rgba(62,56,42,.18); border-radius:10px; }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="stone"] .pickmo button { border:0; box-shadow:var(--shadow); }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="stone"] .pickmo button.cur { box-shadow:0 0 0 2px var(--txt); }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="stone"] .chip, html[data-skin="stone"] .tag { font-weight:600; }
+html[data-skin="stone"] nav.tabbar { border-top:0; }
+html[data-skin="stone"] nav.tabbar button.on { border-radius:999px; }
+html[data-skin="stone"] .sheet { border-radius:26px 26px 0 0; }
+html[data-skin="stone"] .stale { border-radius:12px; }
+html[data-skin="stone"] .btn, html[data-skin="stone"] .field input, html[data-skin="stone"] .trow input { border:0; }
+html[data-skin="stone"] .btn.danger { border:1px solid var(--neg); }
+
+/* ---------- 仪表: 纯黑上靠明暗分层 ----------
+   没有任何线条(分隔线是底色), 合计数字大而细, 标签小、间距大, 选中项加亮而不是加底色 */
+html[data-skin="instrument"] .card, html[data-skin="instrument"] .hero, html[data-skin="instrument"] .tile, html[data-skin="instrument"] .day, html[data-skin="instrument"] .empty, html[data-skin="instrument"] .acct, html[data-skin="instrument"] .pick { border:0; box-shadow:none; }
+html[data-skin="instrument"] .kv, html[data-skin="instrument"] .row, html[data-skin="instrument"] .ev + .ev { border-bottom:1px solid #000; }
+html[data-skin="instrument"] .hero { background:transparent; }
+html[data-skin="instrument"] .hero .cell + .cell { border-left:0; }
+html[data-skin="instrument"] .hero .cell { padding:16px 8px 14px; }
+html[data-skin="instrument"] .hero .k { text-transform:uppercase; letter-spacing:.08em; }
+html[data-skin="instrument"] .sec-title { margin-top:28px; font-size:12px; text-transform:uppercase; letter-spacing:.12em; color:var(--muted); font-weight:500; }
+html[data-skin="instrument"] .sec-title small { text-transform:none; letter-spacing:0; }
+html[data-skin="instrument"] .iconbtn { border:0; background:var(--card-bg); }
+html[data-skin="instrument"] .pernav { border:0; background:var(--card-bg); }
+html[data-skin="instrument"] .perbar .seg { border:0; }
+html[data-skin="instrument"] .pickmo button { border:0; background:var(--card-bg); }
+html[data-skin="instrument"] .pickmo button.cur { box-shadow:inset 0 0 0 1px var(--green); color:var(--green); } /* taste-skill-ignore: 主题的材质本身(面板上缘高光/石板浮起), 或用内嵌线画描边, 不是装饰 */
+html[data-skin="instrument"] .chip { border-radius:4px; }
+html[data-skin="instrument"] nav.tabbar { border-top:0; background:#000; }
+html[data-skin="instrument"] nav.tabbar button.on { background:transparent; color:var(--green); }
+html[data-skin="instrument"] .btn.ghost { font-weight:500; }
+html[data-skin="instrument"] .stale { border-radius:6px; }
+
+/* ---------- 凭条: 一条打印出来的小票 ----------
+   只有暖白一种墨色; 分隔全是虚线; 没有圆角; 数字等宽; 记录像小票上的明细行 */
+html[data-skin="receipt"] .card, html[data-skin="receipt"] .hero, html[data-skin="receipt"] .tile, html[data-skin="receipt"] .day, html[data-skin="receipt"] .empty, html[data-skin="receipt"] .acct, html[data-skin="receipt"] .pick { border:0; box-shadow:none; }
+html[data-skin="receipt"] .card.light { background:transparent; border-top:1px dashed var(--line); border-bottom:1px dashed var(--line); border-radius:0; padding:10px 4px; }
+html[data-skin="receipt"] .sec-title { font-family:monospace; letter-spacing:.02em; }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="receipt"] .sec-title > span:first-child::before { content:'* '; color:var(--green); }
+html[data-skin="receipt"] .hero { background:transparent; border-top:1px dashed var(--line); border-bottom:1px dashed var(--line); border-radius:0; }
+html[data-skin="receipt"] .hero .cell:first-child { background:var(--txt); color:var(--bg0); margin:-1px 0; }
+html[data-skin="receipt"] .hero .cell:first-child .k { color:var(--bg0); opacity:.75; }
+html[data-skin="receipt"] .hero .cell:first-child .v, html[data-skin="receipt"] .hero .cell:first-child .v em { color:var(--bg0); }
+html[data-skin="receipt"] .hero .cell + .cell { border-left:1px dashed var(--line); }
+html[data-skin="receipt"] .hero .v, html[data-skin="receipt"] .kv b, html[data-skin="receipt"] .row .r b, html[data-skin="receipt"] .ev .val b, html[data-skin="receipt"] .ev .time, html[data-skin="receipt"] .wcell .v, html[data-skin="receipt"] .pernav .ptitle, html[data-skin="receipt"] .pickyr button, html[data-skin="receipt"] .pickmo button, html[data-skin="receipt"] .chart-tip, html[data-skin="receipt"] .day-head span { font-family:monospace; }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="receipt"] .kv, html[data-skin="receipt"] .row, html[data-skin="receipt"] .ev + .ev { border-bottom:1px dashed var(--line); }
+html[data-skin="receipt"] .day { border-top:1px dashed var(--line); border-radius:0; padding-top:0; margin-bottom:14px; }
+html[data-skin="receipt"] .day:last-of-type { border-bottom:1px dashed var(--line); padding-bottom:4px; }
+html[data-skin="receipt"] .chip, html[data-skin="receipt"] .tag { border-radius:0; border:1px dashed var(--line); background:transparent; font-family:monospace; }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="receipt"] .chip.ok { border:0; background:var(--pos-bg); }
+html[data-skin="receipt"] .chip.warn { border:0; background:var(--warn-bg); }
+html[data-skin="receipt"] .chip.bad { border:0; background:var(--neg-bg); }
+html[data-skin="receipt"] .iconbtn { border:1px dashed var(--line); background:transparent; }
+html[data-skin="receipt"] .pernav { border:1px dashed var(--line); background:transparent; }
+html[data-skin="receipt"] .perbar .seg { border:1px dashed var(--line); background:transparent; }
+html[data-skin="receipt"] .perbar .seg::before { background:var(--txt); }
+html[data-skin="receipt"] .perbar .seg button.on { color:var(--bg0); }
+html[data-skin="receipt"] .pickyr button { border:1px dashed var(--line); background:transparent; }
+html[data-skin="receipt"] .pickyr button.on { background:var(--txt); }
+html[data-skin="receipt"] .pickmo button { border:1px dashed var(--line); background:transparent; }
+html[data-skin="receipt"] .pickmo button.cur { border:1px solid var(--txt); background:transparent; }
+html[data-skin="receipt"] nav.tabbar { border-top:1px dashed var(--line); }
+html[data-skin="receipt"] nav.tabbar button.on { background:transparent; text-decoration:underline; text-underline-offset:4px; }
+html[data-skin="receipt"] .btn, html[data-skin="receipt"] .field input, html[data-skin="receipt"] .trow input, html[data-skin="receipt"] .stale { border-radius:0; }
+html[data-skin="receipt"] .btn { border:1px solid var(--txt); }
+html[data-skin="receipt"] .btn.ghost { border:0; }
+html[data-skin="receipt"] .field input { background:transparent; }
+html[data-skin="receipt"] .trow input { background:transparent; }
+html[data-skin="receipt"] .sheet { border-top:1px dashed var(--line); }
+/* 小票底边的锯齿: 把卡片本身裁成锯齿(露出页面底色)。裁掉的 5px 从下内边距里补回来, 卡片里的内容位置不变。
+   (在卡片上叠一层"透明三角"是画不出来的: 卡片自己的背景会从透明处露出来) */
+html[data-skin="receipt"] .card:not(.light) { clip-path:polygon(0% 0%, 100% 0%, 100.00% calc(100% - 5px), 99.00% 100%, 98.00% calc(100% - 5px), 97.00% 100%, 96.00% calc(100% - 5px), 95.00% 100%, 94.00% calc(100% - 5px), 93.00% 100%, 92.00% calc(100% - 5px), 91.00% 100%, 90.00% calc(100% - 5px), 89.00% 100%, 88.00% calc(100% - 5px), 87.00% 100%, 86.00% calc(100% - 5px), 85.00% 100%, 84.00% calc(100% - 5px), 83.00% 100%, 82.00% calc(100% - 5px), 81.00% 100%, 80.00% calc(100% - 5px), 79.00% 100%, 78.00% calc(100% - 5px), 77.00% 100%, 76.00% calc(100% - 5px), 75.00% 100%, 74.00% calc(100% - 5px), 73.00% 100%, 72.00% calc(100% - 5px), 71.00% 100%, 70.00% calc(100% - 5px), 69.00% 100%, 68.00% calc(100% - 5px), 67.00% 100%, 66.00% calc(100% - 5px), 65.00% 100%, 64.00% calc(100% - 5px), 63.00% 100%, 62.00% calc(100% - 5px), 61.00% 100%, 60.00% calc(100% - 5px), 59.00% 100%, 58.00% calc(100% - 5px), 57.00% 100%, 56.00% calc(100% - 5px), 55.00% 100%, 54.00% calc(100% - 5px), 53.00% 100%, 52.00% calc(100% - 5px), 51.00% 100%, 50.00% calc(100% - 5px), 49.00% 100%, 48.00% calc(100% - 5px), 47.00% 100%, 46.00% calc(100% - 5px), 45.00% 100%, 44.00% calc(100% - 5px), 43.00% 100%, 42.00% calc(100% - 5px), 41.00% 100%, 40.00% calc(100% - 5px), 39.00% 100%, 38.00% calc(100% - 5px), 37.00% 100%, 36.00% calc(100% - 5px), 35.00% 100%, 34.00% calc(100% - 5px), 33.00% 100%, 32.00% calc(100% - 5px), 31.00% 100%, 30.00% calc(100% - 5px), 29.00% 100%, 28.00% calc(100% - 5px), 27.00% 100%, 26.00% calc(100% - 5px), 25.00% 100%, 24.00% calc(100% - 5px), 23.00% 100%, 22.00% calc(100% - 5px), 21.00% 100%, 20.00% calc(100% - 5px), 19.00% 100%, 18.00% calc(100% - 5px), 17.00% 100%, 16.00% calc(100% - 5px), 15.00% 100%, 14.00% calc(100% - 5px), 13.00% 100%, 12.00% calc(100% - 5px), 11.00% 100%, 10.00% calc(100% - 5px), 9.00% 100%, 8.00% calc(100% - 5px), 7.00% 100%, 6.00% calc(100% - 5px), 5.00% 100%, 4.00% calc(100% - 5px), 3.00% 100%, 2.00% calc(100% - 5px), 1.00% 100%); padding-bottom:calc(16px + 5px); margin-bottom:5px; }
+html[data-skin="receipt"] .stale { border:1px dashed var(--warn); background:transparent; }
+
+/* ---------- 玻璃: 冷蓝黑底上的半透明面板 ----------
+   面板半透明, 上缘一线高光; 只有浮层(设置/登录面板)和顶栏、底栏用模糊 */
+html[data-skin="glass"] body { background:var(--bg0); }
+html[data-skin="glass"] body::before { content:''; position:fixed; left:0; right:0; top:-20%; height:60%; z-index:-1; pointer-events:none;
+  top:-10%; height:110%;
+  background:radial-gradient(55% 40% at 18% 16%, rgba(108,200,255,.34), transparent 70%), radial-gradient(50% 38% at 88% 44%, rgba(150,120,255,.26), transparent 70%), radial-gradient(50% 34% at 30% 88%, rgba(60,220,190,.16), transparent 70%); }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="glass"] .card, html[data-skin="glass"] .hero, html[data-skin="glass"] .tile, html[data-skin="glass"] .day, html[data-skin="glass"] .empty, html[data-skin="glass"] .acct, html[data-skin="glass"] .pick { box-shadow:var(--shadow), 0 12px 30px -14px rgba(0,0,0,.7); } /* taste-skill-ignore: 主题的材质本身(面板上缘高光/石板浮起), 或用内嵌线画描边, 不是装饰 */
+html[data-skin="glass"] .card.light { border:1px solid var(--card-line); box-shadow:none; }
+html[data-skin="glass"] .iconbtn { background:var(--card-bg); border:1px solid var(--card-line); }
+html[data-skin="glass"] .pernav { background:var(--card-bg); box-shadow:var(--shadow); } /* taste-skill-ignore: 主题的材质本身(面板上缘高光/石板浮起), 或用内嵌线画描边, 不是装饰 */
+html[data-skin="glass"] .perbar .seg { background:rgba(255,255,255,.06); border:1px solid var(--card-line); border-radius:999px; }
+html[data-skin="glass"] .perbar .seg::before { background:rgba(255,255,255,.14); border-radius:999px; }
+html[data-skin="glass"] .pickmo button { box-shadow:var(--shadow); } /* taste-skill-ignore: 主题的材质本身(面板上缘高光/石板浮起), 或用内嵌线画描边, 不是装饰 */
+html[data-skin="glass"] .pickmo button.cur { border-color:var(--green); }
+html[data-skin="glass"] .chip { background:rgba(255,255,255,.1); }
+html[data-skin="glass"] header.top { backdrop-filter:var(--blur-top); }  /* taste-skill-ignore: 吸顶栏压在滚动内容上, 半透明顶栏必须配模糊, 否则下面的文字会透出来和标题叠在一起(真机上发现) */
+html[data-skin="glass"] nav.tabbar { border-top:1px solid var(--card-line); backdrop-filter:var(--blur-top); }  /* taste-skill-ignore: 同上, 吸顶的底部导航栏 */  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="glass"] .sheet { backdrop-filter:var(--blur); border-top:1px solid var(--card-line); }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="glass"] .field input { background:rgba(255,255,255,.05); }
+html[data-skin="glass"] .stale { border-radius:12px; }
+
+/* ---------- 金属: 暗铜色拉丝面板 ----------
+   面板是从上到下的铜色渐变, 上缘一线暖高光; 小圆角; 数字用暖色, 字距略放开 */
+html[data-skin="metal"] body { background:var(--bg0); }
+html[data-skin="metal"] .card, html[data-skin="metal"] .hero, html[data-skin="metal"] .tile, html[data-skin="metal"] .day, html[data-skin="metal"] .empty, html[data-skin="metal"] .acct, html[data-skin="metal"] .pick {
+  background:linear-gradient(180deg, #2A2119, #1D1712); border:1px solid #3E3225; box-shadow:inset 0 1px 0 rgba(255,214,160,.16); /* taste-skill-ignore: 主题的材质本身(面板上缘高光/石板浮起), 或用内嵌线画描边, 不是装饰 */
+}
+html[data-skin="metal"] .card.light { background:#241C15; border:1px solid #352B20; box-shadow:inset 0 1px 0 rgba(255,214,160,.08); } /* taste-skill-ignore: 主题的材质本身(面板上缘高光/石板浮起), 或用内嵌线画描边, 不是装饰 */
+html[data-skin="metal"] .sec-title { text-transform:uppercase; letter-spacing:.08em; font-size:13px; color:var(--txt); border-bottom:1px solid #352B20; padding-bottom:6px; }
+html[data-skin="metal"] .sec-title small { color:var(--muted); text-transform:none; letter-spacing:0; }
+html[data-skin="metal"] .hero .v { letter-spacing:.01em; }
+html[data-skin="metal"] .kv b, html[data-skin="metal"] .row .r b, html[data-skin="metal"] .ev .val b, html[data-skin="metal"] .wcell .v { letter-spacing:.01em; }
+html[data-skin="metal"] .iconbtn { background:linear-gradient(180deg, #2A2119, #1D1712); border:1px solid #3E3225; }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="metal"] .pernav { background:#1A1410; border:1px solid #3E3225; box-shadow:none; }
+html[data-skin="metal"] .perbar .seg { background:#120E0A; border:1px solid #3E3225; }
+html[data-skin="metal"] .perbar .seg::before { background:linear-gradient(180deg, #2A2119, #1D1712); border:1px solid #5A4A36; border-radius:2px; }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="metal"] .pickmo button { box-shadow:none; }
+html[data-skin="metal"] .pickmo button.cur { border-color:var(--green); color:var(--green); }
+html[data-skin="metal"] .chip { border-radius:2px; border:1px solid #3E3225; }
+html[data-skin="metal"] nav.tabbar { border-top:1px solid #3E3225; background:linear-gradient(180deg, #1D1712, #120E0A); }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="metal"] nav.tabbar button.on { background:#2A2119; box-shadow:inset 0 1px 0 rgba(255,214,160,.16); color:var(--txt); } /* taste-skill-ignore: 主题的材质本身(面板上缘高光/石板浮起), 或用内嵌线画描边, 不是装饰 */
+html[data-skin="metal"] .btn { background:linear-gradient(180deg, #F3C177, #D99A3E); color:#1B1510; }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+html[data-skin="metal"] .btn:disabled { background:#221B14; color:var(--btn-off-txt); }
+html[data-skin="metal"] .sheet { border-top:1px solid #5A4A36; }
+html[data-skin="metal"] .stale { border-radius:3px; }
+
+/* ---------- 主题选择里的小样: 固定用各自主题的底色/字体/数字, 不随当前主题变化 ---------- */
+.pv-ledger   { --pvg:#F6F3EC; --pvt:#1F1B16; --pva:#2F4A8A; --pvr:0px;   --pvf:serif;     --pvh:30px; --pvw:600; }
+.pv-stone    { --pvg:#E6E3DB; --pvt:#2B2925; --pva:#52702D; --pvr:14px;  --pvf:var(--f-ui); --pvh:30px; --pvw:600; }
+.pv-instrument { --pvg:#000000; --pvt:#F2F2F2; --pva:#4CE07A; --pvr:4px;  --pvf:var(--f-ui); --pvh:34px; --pvw:300; }
+.pv-receipt  { --pvg:#141210; --pvt:#F1E9DC; --pva:#F1E9DC; --pvr:0px;   --pvf:monospace;  --pvh:26px; --pvw:700; }
+.pv-glass    { --pvg:linear-gradient(160deg, #1B2A3A, #0C1117); --pvt:#E8EEF6; --pva:#6CC8FF; --pvr:14px; --pvf:var(--f-ui); --pvh:32px; --pvw:500; }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+.pv-metal    { --pvg:linear-gradient(180deg, #2A2119, #1D1712); --pvt:#F0A94A; --pva:#F0A94A; --pvr:3px; --pvf:var(--f-ui); --pvh:32px; --pvw:600; }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+.pv-receipt s { background:repeating-linear-gradient(90deg, var(--pvt) 0 4px, transparent 4px 8px); opacity:.5; }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+.pv-ledger s { opacity:.35; }
+.pv-glass, .pv-metal { box-shadow:inset 0 1px 0 rgba(255,255,255,.16); }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
