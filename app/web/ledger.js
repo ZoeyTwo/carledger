@@ -168,10 +168,30 @@ const Ledger = (() => {
       const kwh = elecKm * (t.kwh100 || 0) / 100;
       const elec = tariffCost(t.start, t.end, kwh, tariff || DEFAULT_TARIFF);
       const lit = oilKm * (t.oil100 || 0) / 100;
-      const oil = oilPrice > 0 && lit > 0 ? +(lit * oilPrice).toFixed(2) : null;
+      const oil = oilPrice > 0 && lit > 0 ? lit * oilPrice : null;
       return { kwh, elec, oilKm, lit, oil };
     });
   }
+
+  // 按天的行驶费用(估算), 用于按年查看和油电对比: 逐趟明细只保留在最近几个月, 每日汇总则是全部历史都有。
+  // 与 tripCosts 同一套口径: 行驶用电 = 纯电里程 × 百公里电耗 ÷ 100, 用油量 = 烧油里程 × 百公里油耗 ÷ 100。
+  // 一天里的行程可能跨多个电价时段, 这里不知道每趟的时间, 所以按整天的电量乘以当天 24 小时的平均电价。
+  // day: {km, oilKm, kwh100, oil100}。返回 {kwh, elec, lit, oil}; 没有烧油里程(纯电)时 lit 和 oil 为 0 / null
+  function dayCost(day, tariff, oilPrice) {
+    const km = isFinite(day.km) && day.km > 0 ? day.km : 0;
+    const oilKm = isFinite(day.oilKm) && day.oilKm > 0 ? Math.min(day.oilKm, km) : 0;
+    const elecKm = Math.max(0, km - oilKm);
+    const kwh = elecKm * (day.kwh100 || 0) / 100;
+    let avg = 0, t = new Date(); t.setHours(0, 0, 0, 0);
+    const t0 = Math.floor(t.getTime() / 1000);
+    for (let h = 0; h < 24; h++) avg += tariffPrice(t0 + h * 3600, tariff || DEFAULT_TARIFF);
+    const elec = kwh * avg / 24;
+    const lit = oilKm * (day.oil100 || 0) / 100;
+    const oil = oilPrice > 0 && lit > 0 ? +(lit * oilPrice).toFixed(2) : null;
+    return { kwh, elec, lit, oil };
+  }
+  // 同样的里程如果全靠烧油要花多少油费: 里程 × 对比油耗 ÷ 100 × 油价
+  const fuelOnlyCost = (km, fuel100, oilPrice) => oilPrice > 0 && fuel100 > 0 && km > 0 ? km * fuel100 / 100 * oilPrice : null;
 
   // ---- 电池容量测算 ----
   // 深蓝云端不提供电池容量(车辆信息、车况、充电报告里都没有这个字段)。
@@ -210,5 +230,5 @@ const Ledger = (() => {
     return { kwh: +mid.toFixed(1), n: agree.length };
   }
 
-  return { splitTrips, detectCharges, haversine, chargeCost, tripCosts, capacityFrom, measureCapacity, DEFAULT_TARIFF };
+  return { splitTrips, detectCharges, haversine, chargeCost, tripCosts, dayCost, fuelOnlyCost, capacityFrom, measureCapacity, DEFAULT_TARIFF };
 })();

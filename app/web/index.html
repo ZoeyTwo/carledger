@@ -312,7 +312,14 @@ main { position:relative; padding:0 16px calc(var(--nav-h) + var(--nb) + 24px); 
 .ev .val em.cost { display:block; margin-top:1px; font-size:12px; line-height:1.5; }
 /* 费用卡片里"填写油价 / 修改油价"的入口: 看起来像链接, 点击区域不小于 44px */
 .kv .linklike { width:auto; min-height:44px; margin:-12px 0; padding:0 2px; font-size:14px; font-weight:500; color:var(--green); text-decoration:none; }
+/* 费用卡片最下面的设置入口("修改油价" "修改对比油耗"): 各占一整行, 上面有分隔线 */
+#tCostCard > .linklike { display:block; width:100%; margin:2px 0 0; padding:0; border-top:var(--rule); text-align:left; }
 .kv small { font-size:12px; font-weight:400; color:var(--muted); margin-left:4px; }
+/* 行驶费用卡片里的行: 标题不折行; 说明文字另起一行放在数值下方, 内容再长也不会把标题挤窄 */
+#tCostCard .kv { flex-wrap:wrap; }
+#tCostCard .kv > span { flex-shrink:0; white-space:nowrap; }
+#tCostCard .kv > b { margin-left:auto; }
+#tCostCard .kv small { display:block; width:100%; margin:2px 0 0; text-align:right; line-height:1.5; }
 .tag { display:inline-block; font-size:12px; padding:0 8px; border-radius:999px; background:var(--chip-bg); color:var(--muted); margin-right:8px; }
 /* 没有记录 / 还在同步: 保留在卡片里, 一句话, 不加插图 */
 .empty { border-radius:var(--r); text-align:center; color:var(--muted); font-size:13px; padding:18px 12px; line-height:1.7; margin-top:8px; box-shadow:var(--shadow); /* taste-skill-ignore: 石面石板/玻璃/金属面板的材质; 账页、仪表、凭条里 --shadow 为 none */ }
@@ -709,6 +716,7 @@ html[data-skin="metal"] .stale { border-radius:3px; }
 .pv-receipt s { background:repeating-linear-gradient(90deg, var(--pvt) 0 4px, transparent 4px 8px); opacity:.5; }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
 .pv-ledger s { opacity:.35; }
 .pv-glass, .pv-metal { box-shadow:inset 0 1px 0 rgba(255,255,255,.16); }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
+
 </style>
 </head>
 <body>
@@ -971,6 +979,20 @@ html[data-skin="metal"] .stale { border-radius:3px; }
   <div class="actions">
     <button class="btn ghost" id="btnOilClear">不再计算油费</button>
     <button class="btn" id="btnOilSave">保存</button>
+  </div>
+</div></div>
+
+<!-- 油电对比用的油耗(填了油价之后才有入口) -->
+<div class="mask" id="mCmp"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cmpTitle">
+  <div class="sheet-head"><h3 id="cmpTitle">对比油耗</h3>
+    <button class="iconbtn" data-close aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+  <p class="note">同样的里程如果全靠烧油，按百公里多少升来算油费，用来和实际的电费、油费作对比。填你家另一台油车的油耗，或者一个你觉得合理的数。</p>
+  <div class="field"><label for="fCmp">对比油耗 (升 / 100 公里)</label>
+    <input type="number" id="fCmp" inputmode="decimal" min="1" max="30" step="0.1" placeholder="例如 7.5" autocomplete="off">
+    <div class="field-err" id="fCmpErr"></div></div>
+  <div class="actions">
+    <button class="btn ghost" id="btnCmpReset">改用本车实际油耗</button>
+    <button class="btn" id="btnCmpSave">保存</button>
   </div>
 </div></div>
 

@@ -60,7 +60,7 @@
     // 电池容量(kWh): 深蓝云端不提供。App 会用充电记录自动测算(capacityMeasured); 用户也可以在设置里填写(capacityManual),
     // 填写的值优先。两者都没有时不使用任何估计值。用于把电量百分比换算成度数。
     // 测算之前用标称容量 31.7 kWh(S07 增程), 之后用测算值; 用户不需要也不能手填
-    settings: { capacityManual: 0, capacityMeasured: 0, measuredN: 0, tariff: Ledger.DEFAULT_TARIFF, oilPrice: 0 },
+    settings: { capacityManual: 0, capacityMeasured: 0, measuredN: 0, tariff: Ledger.DEFAULT_TARIFF, oilPrice: 0, cmpFuel: 0 },
     timer: null, active: 'home',
     // 登录面板的来源: 'me' = 从"我的"页的登录按钮打开(登录成功后回到"我的"页), 其余为空
     loginFrom: '',
@@ -200,7 +200,7 @@
     S.token = Store.getToken();
     S.carId = localStorage.getItem('dl:carId') || '';
     try {
-      S.settings = { capacityManual: 0, capacityMeasured: 0, measuredN: 0, tariff: Ledger.DEFAULT_TARIFF, oilPrice: 0, ...JSON.parse(localStorage.getItem('dl:settings') || '{}') };
+      S.settings = { capacityManual: 0, capacityMeasured: 0, measuredN: 0, tariff: Ledger.DEFAULT_TARIFF, oilPrice: 0, cmpFuel: 0, ...JSON.parse(localStorage.getItem('dl:settings') || '{}') };
       // 旧版本把容量存在 capacity 字段里(当时区分不了是填的还是测算的), 那个值不沿用
       delete S.settings.capacity;
     } catch (e) { /* 用默认值 */ }
@@ -814,6 +814,22 @@
       toast(`油价已设为 ${fmt(v, 2)} 元 / 升`);
     });
     $('btnOilClear').addEventListener('click', () => { saveOilPrice(0); closeSheet('mOil'); toast('已停止计算油费'); });
+    // 油电对比用的油耗: 同样的里程如果全烧油, 按百公里多少升来算
+    $('btnCmpSave').addEventListener('click', () => {
+      const v = parseFloat($('fCmp').value);
+      if (!(v >= 1 && v <= 30)) { $('fCmpErr').textContent = '请填写 1–30 之间的油耗（升 / 100 公里）'; return; }
+      S.settings.cmpFuel = +v.toFixed(1);
+      localStorage.setItem('dl:settings', JSON.stringify(S.settings));
+      closeSheet('mCmp');
+      toast(`对比油耗已设为 ${fmt(v, 1)} 升 / 100 公里`);
+      if (S.active === 'trips') renderTrips();
+    });
+    $('btnCmpReset').addEventListener('click', () => {
+      S.settings.cmpFuel = 0;
+      localStorage.setItem('dl:settings', JSON.stringify(S.settings));
+      closeSheet('mCmp');
+      if (S.active === 'trips') renderTrips();
+    });
     function saveOilPrice(v) {
       S.settings.oilPrice = +v.toFixed(2);
       localStorage.setItem('dl:settings', JSON.stringify(S.settings));
@@ -871,6 +887,9 @@
     license: 'https://github.com/ZoeyTwo/carledger/blob/main/LICENSE',
     // 每个版本一段: [版本号, 日期, 更新内容]。最新一个版本显示在"关于"页面
     log: [
+      ['2.6', '2026-12-31', ['充电页: 每一次充电的记录下方显示这次充电的电费(估算)',
+        '行程页按年查看时也有行驶费用了; 按月、按年都新增"比全烧油省多少"的对比, 对比油耗可以修改',
+        '电池页的单体电压分布图改为单一颜色']],
       ['2.5', '2026-12-31', ['行程页新增行驶费用(估算): 每趟行程显示费用, 所选月份有电费、油费合计和每公里均价', '油费按你填写的油价计算; 纯电车型只显示电费, 不会看到油价设置', '修复提示条不显示的问题(保存到相册等操作完成后的提示)', '保存到相册: 同一张收款码只保留一份, 不再产生副本']],
       ['2.4', '2026-12-31', ['切换页面和打开、关闭面板时更顺滑, 修掉了进入页面时闪一下的问题', '关于页面新增赞助入口(支付宝 / 微信), 完全自愿; 收款码可以保存到相册']],
       ['2.3', '2026-12-31', ['返回键和返回手势改为逐级返回: 先关面板, 再回车况页, 最后才退出']],
@@ -1137,7 +1156,7 @@
       Object.keys(localStorage).filter(k => k.startsWith('dl:')).forEach(k => localStorage.removeItem(k));
       Store.clearSession();
       S.token = ''; S.carId = ''; S.car = null;
-      S.settings = { capacityManual: 0, capacityMeasured: 0, measuredN: 0, tariff: Ledger.DEFAULT_TARIFF, oilPrice: 0 };
+      S.settings = { capacityManual: 0, capacityMeasured: 0, measuredN: 0, tariff: Ledger.DEFAULT_TARIFF, oilPrice: 0, cmpFuel: 0 };
       stopTimer();
       $('hTitle').textContent = '车辆账本'; $('hSub').textContent = '未绑定车辆';
       renderAccount(); resetPages();
@@ -1436,44 +1455,85 @@
     // 行程明细还在同步时, 条数显示不出准确值; 同步结束后按已有的明细显示
     setStat('tCount', rg.missing && syncing ? '--' : fmt(rg.n));
 
-    // ---- 行驶费用(估算): 每趟按当天的记录算(油里程要按天拆分), 再累加 ----
-    // 只有云端行程明细带电耗和油耗; 只用本机采样时算不出费用
-    const costable = useCloud && !year;
+    // ---- 行驶费用(估算) ----
+    // 数据只来自云端的行驶记录(本机采样没有电耗和油耗), 所以没有云端数据时整块不显示。
+    //   按月: 这个月的行程明细都在时, 每趟按行驶时段的电价算(见 Ledger.tripCosts), 结果最准;
+    //         明细还没同步到的日子, 退回用当天的每日汇总按天算。
+    //   按年: 不逐趟显示, 全部按每日汇总逐天算(Ledger.dayCost, 用全天平均电价)。
     const days = loadCloud('days', {});
+    const daysOfYear = Object.keys(days).filter(d => inRange(d)).sort();
+    // 有这段期间的每日汇总就能算费用。以前还要求「同步到过行程明细」(useCloud), 那没有必要:
+    // 费用只用每日汇总就能算出来, 没有逐趋明细的日子按天算; 明细只是让按月的电费按行驶时段算得更准
+    const costable = daysOfYear.length > 0;
+    const price = S.settings.oilPrice;
     const costOf = {};
-    let elecSum = 0, oilSum = 0, litSum = 0, oilTrips = 0, costN = 0;
-    if (costable) for (const g of groupByDay(list)) {
-      const r = Ledger.tripCosts(g.list, days[g.list[0].d] || null, S.settings.tariff, S.settings.oilPrice);
-      g.list.forEach((t, i) => { costOf[t.start] = r[i]; costN++; });
-      for (const c of r) {
-        if (c.elec != null) elecSum += c.elec;
-        if (c.lit > 0) { oilTrips++; litSum += c.lit; }
-        if (c.oil != null) oilSum += c.oil;
+    let elecSum = 0, oilSum = 0, litSum = 0, litKm = 0, costN = 0;
+    if (costable) {
+      const detail = new Set((year ? [] : list).map(t => t.d));
+      for (const d of daysOfYear) {
+        const v = days[d];
+        if (!v || !(v.km > 0)) continue;
+        const tripsHere = !year && detail.has(d) ? list.filter(t => t.d === d) : null;
+        if (tripsHere) {
+          const r = Ledger.tripCosts(tripsHere, v, S.settings.tariff, price);
+          tripsHere.forEach((t, i) => { costOf[t.start] = r[i]; });
+          for (const c of r) {
+            if (c.elec != null) elecSum += c.elec;
+            if (c.lit > 0) { litSum += c.lit; litKm += c.oilKm; }
+            if (c.oil != null) oilSum += c.oil;
+          }
+          costN += r.length;
+        } else {
+          // 这一天没有逐趟明细: 用每日汇总按天算
+          const c = Ledger.dayCost(v, S.settings.tariff, price);
+          elecSum += c.elec;
+          if (c.lit > 0) { litSum += c.lit; litKm += v.oilKm || 0; }
+          if (c.oil != null) oilSum += c.oil;
+        }
       }
     }
-    // 这段时间的行程里出现过油耗, 才显示油费和油价设置(纯电车型的油耗恒为 0, 所以不会看到)
-    const hasOil = oilTrips > 0;
-    const price = S.settings.oilPrice;
+    // 这段时间的行程里用过油, 才显示油费和油价设置(纯电车型的油耗恒为 0, 所以不会看到)
+    // 金额按"分"累加后再转回元: 逐项先舍入再相加会累积误差, 浮点直接相加会出现 0.1 + 0.2 式的尾数
+    const cents = x => Math.round(x * 100);
+    elecSum = cents(elecSum); oilSum = cents(oilSum);
+    const hasOil = litKm > 0;
+    const oilKnown = hasOil && price > 0;
+    const partial = !year && (!!syncing || rg.missing > 0);     // 行程明细还在同步时合计偏小
+    const km = sum(daysOfYear.filter(d => days[d] && days[d].km > 0), d => days[d].km);
+    const total = (elecSum + oilSum) / 100;
+    const done = costable && !partial && (oilKnown || !hasOil);     // 合计算得出来: 数据齐、油费不缺油价
+    // 油电对比: 同样的里程全靠烧油要花多少油费。对比用的油耗由用户填写, 没填时用本车这段时间烧油行驶时的实际油耗
+    const ownFuel = litKm > 0 ? litSum / litKm * 100 : 0;
+    const cmpFuel = S.settings.cmpFuel > 0 ? S.settings.cmpFuel : ownFuel;
+    const fuelOnly = Ledger.fuelOnlyCost(km, cmpFuel, price);
+    const saved = fuelOnly != null && done ? Math.round(fuelOnly * 100 - (elecSum + oilSum)) / 100 : null;
     const costCard = $('tCostCard');
     costCard.hidden = !costable;
     $('tCostTitle').hidden = !costable;
     if (costable) {
-      // 行程明细还在同步时合计偏小, 这时只显示已同步部分的电费, 不显示合计
-      const partial = !!syncing || rg.missing > 0;
-      // 油费要等用户填了油价才算得出来
-      const oilKnown = hasOil && price > 0;
-      const km = sum(list, distOf);
-      const total = elecSum + oilSum;
-      const done = costN > 0 && !partial && (oilKnown || !hasOil);     // 合计算得出来: 有明细、同步完成、油费不缺油价
-      const row = (k, v, extra) => `<div class="kv"><span>${k}</span><b class="num">${v}${extra ? ` <small>${extra}</small>` : ''}</b></div>`;
+      // 说明文字(如对比油耗的取值)放在数值的下方, 不和数值挤在一行: 内容长时会把左边的标题挤到折行
+      const row = (k, v, extra) => `<div class="kv"><span>${k}</span><b class="num">${v}${extra ? `<small>${extra}</small>` : ''}</b></div>`;
+      const oilEntry = price > 0 ? '修改油价' : '填写油价';
       costCard.innerHTML =
-        row('电费', costN ? `¥${fmt(elecSum, 2)}` : '--')
-        + (hasOil ? row('油费', oilKnown ? `¥${fmt(oilSum, 2)}` : '<button type="button" class="linklike" id="btnEditOil">填写油价</button>', `约 ${fmt(litSum, 1)} 升`) : '')
-        + row('合计', done ? `¥${fmt(total, 2)}` : '--', done && km > 0 ? `${fmt(total / km, 2)} 元/km` : partial ? '明细同步中' : '');
-      if (hasOil && oilKnown) costCard.insertAdjacentHTML('beforeend', '<button type="button" class="linklike" id="btnEditOil">修改油价</button>');
-      const b = $('btnEditOil');
-      if (b) b.addEventListener('click', () => { $('fOil').value = price > 0 ? price : ''; $('fOilErr').textContent = ''; openSheet('mOil'); });
-      $('tCostNote').textContent = oilKnown ? `油价 ${fmt(price, 2)} 元 / 升` : '估算';
+        row('电费', costN || !partial ? `¥${fmt(elecSum / 100, 2)}` : '--')
+        + (hasOil ? row('油费', oilKnown ? `¥${fmt(oilSum / 100, 2)}` : `<button type="button" class="linklike" data-open="oil">${oilEntry}</button>`, `约 ${fmt(litSum, 1)} 升`) : '')
+        + row('合计', done ? `¥${fmt(total, 2)}` : '--', done && km > 0 ? `${fmt(total / km, 2)} 元/km` : partial ? '明细同步中' : '')
+        // 比纯油车省了多少: 同样里程全烧油的油费, 减去实际的电费加油费。
+        // 需要油价和对比油耗两个数: 增程车没填对比油耗时用本车实际油耗; 纯电车没有实际油耗, 要用户填一个
+        + (price <= 0
+          ? row('比全烧油省', hasOil ? '填写油价后可对比' : '--', hasOil ? '' : '需要一个油耗作对比')
+          : cmpFuel > 0
+            ? row('比全烧油省', done ? `¥${fmt(saved, 2)}` : '--', `${fmt(cmpFuel, 1)} 升/100km 全烧油约 ¥${fmt(fuelOnly, 2)}`)
+            : row('比全烧油省', '<button type="button" class="linklike" data-open="cmp">填写对比油耗</button>'));
+      if (hasOil && oilKnown) costCard.insertAdjacentHTML('beforeend', '<button type="button" class="linklike" data-open="oil">修改油价</button>');
+      const openOil = () => { $('fOil').value = price > 0 ? price : ''; $('fOilErr').textContent = ''; openSheet('mOil'); };
+      // 油价的入口: 没填时在油费那一行里填, 填过之后在卡片下面修改(两个 id 不能相同, 否则后一个绑定不上事件)
+      for (const b of costCard.querySelectorAll('[data-open="oil"]')) b.addEventListener('click', openOil);
+      // 对比油耗的入口: 填了油价之后, 没有可比的油耗时在对比行里填; 已经能对比时, 卡片下面可以修改
+      if (price > 0 && cmpFuel > 0 && done) costCard.insertAdjacentHTML('beforeend', '<button type="button" class="linklike" data-open="cmp">修改对比油耗</button>');
+      const openCmp = () => { $('fCmp').value = S.settings.cmpFuel > 0 ? S.settings.cmpFuel : ''; $('fCmpErr').textContent = ''; openSheet('mCmp'); };
+      for (const b of costCard.querySelectorAll('[data-open="cmp"]')) b.addEventListener('click', openCmp);
+      $('tCostNote').textContent = price > 0 ? `油价 ${fmt(price, 2)} 元 / 升` : '估算';
     }
 
     // ---- 图表: 按月看每天的里程, 按年看每个月的里程 ----
@@ -1657,6 +1717,11 @@
       `<p class="note" style="font-size:12px;color:var(--muted);margin:6px 4px 0;line-height:1.7">来自深蓝云端的充电报告。${note.filter(Boolean).join('；')}。下拉页面或点右上角按钮可以更新。</p>`);
   }
 
+  // 一次充电的电费(估算): "约 ¥9.60", 在电量下面。只有逐次记录(有起止时间)算得出来; 按天汇总的记录没有起止时间, 不显示
+  function cCostRow(c) {
+    const cost = Ledger.chargeCost(c.start, c.end, c.kwh || 0, S.settings.tariff);
+    return cost == null ? '' : `<em class="cost">约 ¥${fmt(cost, 2)}</em>`;
+  }
   // 某个月的充电记录: 逐次记录按天分组; 云端按天汇总里、还没有被逐次记录覆盖到的日子, 每天一行
   function chargeListHtml(sel, mon) {
     const fmtDay = d => `${+d.slice(4, 6)}月${+d.slice(6, 8)}日`;
@@ -1667,7 +1732,7 @@
       ${g.list.map(c => `
         <div class="ev"><div class="time">${hm(c.start)}<i>→</i>${hm(c.end)}</div>
           <div class="meta">${typeName(c) ? `<span class="tag">${typeName(c)}</span>` : ''}${span(c.end - c.start, true)}${c.hours > 0 ? `<span>平均功率 <b>${fmt(c.kwh / c.hours, 1)}</b> kW</span>` : ''}</div>
-          <div class="val"><b>${fmt(c.kwh, 1)}</b><small>kWh</small></div></div>`).join('')}</div>`).join('');
+          <div class="val"><b>${fmt(c.kwh, 1)}</b><small>kWh</small>${cCostRow(c)}</div></div>`).join('')}</div>`).join('');
     const detailDays = new Set(sel.map(c => ymd(c.start)));
     // 这个月里, 云端按天汇总的记录中还没有被逐次记录覆盖到的日子: 每天一行
     const rest = ((mon && mon.days) || []).slice().sort((a, b) => b.d.localeCompare(a.d)).filter(dy => !detailDays.has(dy.d));
@@ -1740,7 +1805,7 @@
     const bars = keys.map((r, i) => {
       const n = buckets.get(r) || 0;
       const h = Math.max(y(0) - y(n), n > 0 ? 2 : 0);
-      return `<rect x="${(x0 + i * (bw + colW * 0.28)).toFixed(2)}" y="${(y(0) - h).toFixed(2)}" width="${bw.toFixed(2)}" height="${h.toFixed(2)}" rx="1" fill="${n ? (r === maxRel && keys.length > 1 ? 'var(--amber)' : 'var(--green)') : 'var(--bar-dim)'}"><title>高出最低 ${r} mV: ${n} 个单体</title></rect>`;
+      return `<rect x="${(x0 + i * (bw + colW * 0.28)).toFixed(2)}" y="${(y(0) - h).toFixed(2)}" width="${bw.toFixed(2)}" height="${h.toFixed(2)}" rx="1" fill="${n ? 'var(--green)' : 'var(--bar-dim)'}"><title>高出最低 ${r} mV: ${n} 个单体</title></rect>`;
     }).join('');
     // 纵轴: 0 到顶画 4 格(5 条线)。顶端的刻度不低于最多的那一组, 并且能被 4 整除, 这样每个刻度都是整数(个数不会是半个)
     const topN = Math.max(Math.ceil(maxN / 4) * 4, 4);
