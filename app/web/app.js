@@ -62,6 +62,8 @@
     // 测算之前用标称容量 31.7 kWh(S07 增程), 之后用测算值; 用户不需要也不能手填
     settings: { capacityManual: 0, capacityMeasured: 0, measuredN: 0, tariff: Ledger.DEFAULT_TARIFF },
     timer: null, active: 'home',
+    // 登录面板的来源: 'me' = 从"我的"页的登录按钮打开(登录成功后回到"我的"页), 其余为空
+    loginFrom: '',
   };
 
   function toast(msg, ms = 2800) {
@@ -120,6 +122,17 @@
     }
     return key;
   }
+  // "我的"页与各数据页按登录状态切换内容:
+  //   没有凭证      -> "我的"页显示登录卡片, 数据页顶部显示预览提示
+  //   有凭证但没连上车 -> 登录卡片和账号信息都不显示(正在连接, 或者这个账号下没有车)
+  //   已连上车      -> 显示账号与车辆
+  function syncGuest() {
+    const out = !S.token, authedNow = !!(S.token && S.car);
+    document.documentElement.classList.toggle('guest-mode', out);
+    $('meOut').hidden = !out;
+    $('acctBox').hidden = !authedNow;
+    $('meIn').hidden = !authedNow;
+  }
   function applySkin(key) {
     const root = document.documentElement;
     root.dataset.skin = key;
@@ -170,7 +183,7 @@
     if (S.token) {
       if (localStorage.getItem('dl:needLogin')) resumeSession();
       else connect();
-    } else openSettings();
+    } else syncGuest();
   }
 
   // 实际使用的电池容量(kWh): 用户填写的优先, 其次用 App 测算的; 都没有返回 0(表示未知)
@@ -196,8 +209,7 @@
       toast(Store.setSession(n.token, n.refreshToken || refresh) ? '已自动续期登录' : '已续期，但登录状态没能保存到本机，下次启动需要重新登录');
     } else if (n && n.netFail) {
       // 续期请求没发出去(断网等): 不算登录失效, 留着凭证等网络恢复
-      stopTimer(); $('hSub').textContent = '网络连接失败，正在重试'; openSettings();
-      return;
+      stopTimer(); $('hSub').textContent = '网络连接失败，正在重试'; syncGuest(); return;
     } else if (member) {
       // 续期被服务端拒绝: 会员凭证已失效, 不必再试连接(否则会再续期一次)
       needLogin('登录已过期，请重新登录');
@@ -211,16 +223,16 @@
     $('hSub').textContent = '正在获取车辆…';
     const r = await Deepal.cars(S.token);
     if (!ok(r) || !Array.isArray(r.data)) {
-      $('hSub').textContent = '连接失败';
-      openSettings();
-      return tokenError(r);
+      // 断网或接口出错: 凭证还在, 不打开登录面板(登录面板只在没有凭证时才是下一步), 留在当前页等网络恢复
+      $('hSub').textContent = '连接失败，点右上角刷新重试';
+      syncGuest(); return tokenError(r);
     }
     const list = r.data.filter(c => c && c.belong === 'mine');
     if (!list.length) {
       // 登录状态还在, 但这个账号下没有车(车辆被解绑, 或换了一个没绑车的账号)。不是连接问题, 如实提示
       $('hSub').textContent = r.data.length ? '这个账号下只有别人共享的车' : '这个手机号还没有绑定车辆';
-      openSettings();
-      $('fTokenErr').textContent = '请用车主本人的手机号登录。' + (r.data.length ? '' : '如果还没绑车，请先在深蓝 App 里绑定车辆。');
+      $('hTitle').textContent = '车辆账本';
+      syncGuest();
       return $('hSub').textContent;
     }
     if (list.length === 1) {
@@ -244,6 +256,7 @@
     if (!S.carId) return autoPickCar();
     closeSheet('mSettings');
     $('hSub').textContent = '正在连接…';
+    syncGuest();
     const r = await authed(t => Deepal.carDetail(t, S.carId));
     if (!S.token) return;                       // authed 已判定需要重新登录
     if (!ok(r) || !r.data) {
@@ -257,8 +270,9 @@
           return autoPickCar();
         }
       }
-      $('hSub').textContent = '连接失败';
-      openSettings();
+      // 凭证还有效但连不上这辆车: 留在当前页, 副标题说明原因
+      $('hSub').textContent = '连接失败，点右上角刷新重试';
+      syncGuest();
       return tokenError(r);
     }
     S.car = r.data;
@@ -676,8 +690,9 @@
       charge: '<path d="M13 3 5 13.5h6L11 21l8-10.5h-6z"/>',
       batt: '<rect x="3" y="8" width="15" height="9" rx="2"/><path d="M21 11v3M7 8v9M11 8v9"/>',
       data: '<path d="M5 20V12M12 20V5M19 20v-6"/>',
+      me: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
     };
-    const L = { home: '车况', trips: '行程', charge: '充电', batt: '电池', data: '数据' };
+    const L = { home: '车况', trips: '行程', charge: '充电', batt: '电池', data: '数据', me: '我的' };
     $('tabbar').innerHTML = Object.keys(L).map(k =>
       `<button data-tab="${k}" aria-label="${L[k]}"><svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg><span>${L[k]}</span></button>`).join('');
   }
@@ -689,6 +704,8 @@
     if (k === 'trips' || k === 'charge') { renderLedger(); ensureHistory(k); autoSync(); }
     if (k === 'batt') { renderBatt(S.lastRaw); renderHealth(); }
     if (k === 'data') renderData();
+    if (k === 'me') renderAccount();
+    // "我的"页只显示登录入口, 不自动弹出登录面板: 没登录的人可以先看看页面、挑主题
   }
 
   // ---------- 事件 ----------
@@ -700,18 +717,12 @@
       if (b) switchTab(b.dataset.tab);
     });
     $('btnRefresh').addEventListener('click', refreshNow);
-    $('btnSettings').addEventListener('click', openSettings);
+    // 右上角的人形按钮和"我的"页签是同一件事
+    $('btnSettings').addEventListener('click', () => switchTab('me'));
+    $('btnMeLogin').addEventListener('click', openLogin);
     $('btnForget').addEventListener('click', forget);
     // 切换账号: 回到登录表单(不清除本机数据, 只是换个账号登录)
-    $('btnRelogin').addEventListener('click', () => {
-      $('acctBox').hidden = true;
-      $('loginBox').hidden = false;
-      $('settingsTitle').textContent = '登录深蓝账号';
-      $('fMobile').value = localStorage.getItem('dl:mobile') || '';
-      syncLoginBtn();
-      smsCountdown();
-      $('fMobile').focus();
-    });
+    $('btnRelogin').addEventListener('click', openLogin);
     $('pickList').addEventListener('click', e => {
       const b = e.target.closest('[data-car]');
       if (!b) return;
@@ -770,8 +781,6 @@
   }
 
   function dismiss(id) {
-    // 登录面板(未登录时的设置面板)不响应"点遮罩 / 点关闭": 这里是必须完成登录才能过去的入口
-    if (id === 'mSettings' && $('mSettings').classList.contains('gate')) return;
     closeSheet(id);
     const r = S.confirmRes;
     if (id === 'mConfirm' && r) { S.confirmRes = null; r(false); }
@@ -790,6 +799,7 @@
     license: 'https://github.com/ZoeyTwo/carledger/blob/main/LICENSE',
     // 每个版本一段: [版本号, 日期, 更新内容]。最新一个版本显示在"关于"页面
     log: [
+      ['2.2', '2026-12-31', ['新增"我的"页: 登录、账号与车辆、主题和关于都在这里', '未登录也能进入 App 预览各个页面、更换主题', '登录面板可以随时关闭']],
       ['2.1', '2026-12-31', ['新增"关于"页面', '新增六套主题：账页、石面、仪表、凭条、玻璃、金属', '修复未登录时登录面板后面的页面能被拖动的问题', '修复新系统上输入法弹出后登录面板被顶到状态栏底下的问题']],
     ],
   };
@@ -820,25 +830,17 @@
   const SMS_AGAIN = 60;
   let smsTimer = null, smsBusy = false;
 
-  // 打开设置页。已登录时显示账号与外观, 登录表单收起; 未登录(或登录过期)时直接展开登录表单
+  // 打开登录面板(短信登录 / 用令牌连接)。从"我的"页进入, 随时可以关掉回到预览
   function openSettings() {
-    renderAccount();
-    const authedNow = !!(S.token && S.car);
-    $('acctBox').hidden = !authedNow;
-    $('loginBox').hidden = authedNow;
-    $('settingsTitle').textContent = authedNow ? '设置' : '登录深蓝账号';
-    // 未登录时这个面板就是登录页: 不能被点遮罩或关闭按钮收起(否则会露出里面没有数据的页面), 登录成功后才变回普通的设置面板
-    $('mSettings').classList.toggle('gate', !authedNow);
-    if (!authedNow) {
-      $('fToken').value = '';
-      ['fTokenErr', 'fMobileErr', 'fSmsErr'].forEach(id => { $(id).textContent = ''; });
-      $('tokenBox').hidden = true;
-      $('fMobile').value = localStorage.getItem('dl:mobile') || '';
-      syncLoginBtn();
-      smsCountdown();
-    }
+    $('fToken').value = '';
+    $('fTokenErr').textContent = ''; $('fMobileErr').textContent = ''; $('fSmsErr').textContent = '';
+    $('tokenBox').hidden = true;
+    $('fMobile').value = localStorage.getItem('dl:mobile') || '';
+    syncLoginBtn();
+    smsCountdown();
     openSheet('mSettings');
   }
+  const openLogin = openSettings;
 
   // 设置页的账号信息。车辆信息全部来自深蓝账号的车辆详情接口, 不是写死的;
   // 手机号优先用账号里登记的(已带掩码的昵称不显示), 没有时用上次登录输入的号码
@@ -850,6 +852,7 @@
     $('acctModel').textContent = (c && [c.seriesName, c.confName].filter(Boolean).join(' ')) || '--';
     $('acctPlate').textContent = (c && c.plateNumber) || '--';
     $('acctVin').textContent = (c && c.vin) || '--';
+    syncGuest();
     const cap = capacityInUse();
     $('acctCap').textContent = cap > 0 ? `${fmt(cap, 1)} kWh` : '待测算';
     $('acctCap').title = capSource();
@@ -1018,16 +1021,9 @@
       S.token = ''; S.carId = ''; S.car = null;
       S.settings = { capacityManual: 0, capacityMeasured: 0, measuredN: 0, tariff: Ledger.DEFAULT_TARIFF };
       stopTimer();
-      // 标题恢复为未绑定状态, 各页面回到"暂无数据"
       $('hTitle').textContent = '车辆账本'; $('hSub').textContent = '未绑定车辆';
-      ['vSoc', 'vKm', 'vOdo', 'tCount', 'tKm', 'tTime', 'cN', 'cKwh', 'cCost', 'bDelta', 'bVolt', 'bCells'].forEach(id => { $(id).textContent = '--'; });
-      ['tripsBody', 'chargeBody', 'cGo', 'tilesDoors', 'tyreGrid', 'envGrid'].forEach(id => { $(id).innerHTML = ''; });
-      periodInit();
-      ['cPower', 'cTyre', 'bGrade'].forEach(id => { $(id).textContent = '--'; $(id).className = 'chip'; });
-      ['cCharge', 'cAvg', 'cFuel', 'cTime', 'bMax', 'bMin', 'bTime', 'bCap'].forEach(id => { $(id).textContent = '--'; });
-      ['kmChart', 'monChart', 'socChart', 'chgChart', 'cellChart'].forEach(id => { $(id).innerHTML = ''; $(id).__sel = null; });
-      renderData();
-      openSettings();
+      renderAccount(); resetPages();
+      switchTab('me');
       toast('已清除');
     });
   }
@@ -1059,7 +1055,7 @@
   let healthAt = 0, healthBusy = false;
   async function renderHealth(force) {
     const now = Date.now();
-    if (healthBusy || (!force && healthAt && now - healthAt < 1800000)) return;
+    if (healthBusy || !S.token || !S.carId || (!force && healthAt && now - healthAt < 1800000)) return;
     healthBusy = true;
     try {
       const r = await authed(t => Deepal.batteryStatus(t, S.carId));
@@ -1108,7 +1104,9 @@
   }
 
   async function authed(fn) {
-    if (!S.token) { needLogin('请先登录'); return { code: 40005 }; }
+    // 没有凭证(没登录)时安静返回, 不打断: 未登录的人可以自由预览各页面, 登录入口在"我的"页。
+    // 只有"凭证失效"才需要引导用户重新登录(见下)
+    if (!S.token) return { code: 40005 };
     const r = await fn(S.token);
     if (!r || !TOKEN_DEAD[r.code]) return r;   // 正常返回(包括非凭证类的错误)
     // 到这里说明 token 已失效。续期靠的是会员凭证(见 Deepal.renewToken), 没有它才需要重新登录
@@ -1130,7 +1128,7 @@
     const fresh = await renewing;
     if (fresh !== true) {
       // 续期请求本身没发出去(断网等)时不算登录失效: 不设"需要登录"标记, 等网络恢复后再试
-      if (fresh && fresh.netFail) { stopTimer(); $('hSub').textContent = '网络连接失败，正在重试'; openSettings(); return r; }
+      if (fresh && fresh.netFail) { stopTimer(); $('hSub').textContent = '网络连接失败，正在重试'; syncGuest(); return r; }
       needLogin('登录已过期，请重新登录'); return r;
     }
     return fn(S.token);
@@ -1142,9 +1140,25 @@
     // 留一个标记, 下次启动时先尝试续期, 续期不了再停在登录页(否则会反复"自动连接→失败")。
     localStorage.setItem('dl:needLogin', '1');
     stopTimer();
-    $('hSub').textContent = msg;
     S.token = ''; S.carId = ''; S.car = null;
-    openSettings();
+    $('hTitle').textContent = '车辆账本';
+    $('hSub').textContent = msg;
+    renderAccount();
+    resetPages();
+    // 回到"我的"页并打开登录面板。面板可以关掉, 用户仍可继续预览
+    switchTab('me'); openSettings();
+  }
+
+  // 清掉各数据页上一次的数据, 回到"暂无数据"
+  function resetPages() {
+    ['vSoc', 'vKm', 'vOdo', 'tCount', 'tKm', 'tTime', 'cN', 'cKwh', 'cCost', 'bDelta', 'bVolt', 'bCells'].forEach(id => { $(id).textContent = '--'; });
+    ['tripsBody', 'chargeBody', 'cGo', 'tilesDoors', 'tyreGrid', 'envGrid'].forEach(id => { $(id).innerHTML = ''; });
+    periodInit();
+    ['cPower', 'cTyre', 'bGrade'].forEach(id => { $(id).textContent = '--'; $(id).className = 'chip'; });
+    ['cCharge', 'cAvg', 'cFuel', 'cTime', 'bMax', 'bMin', 'bTime', 'bCap'].forEach(id => { $(id).textContent = '--'; });
+    ['kmChart', 'monChart', 'socChart', 'chgChart', 'cellChart'].forEach(id => { $(id).innerHTML = ''; $(id).__sel = null; });
+    ['staleHome', 'staleBatt'].forEach(id => { $(id).classList.remove('show'); });
+    renderLedger(); renderData();
   }
 
   const staleTs = () => Math.floor(Date.now() / 1000) - S.dataTs > 1800;

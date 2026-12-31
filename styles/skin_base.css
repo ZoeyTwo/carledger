@@ -201,7 +201,7 @@ main { padding:0 16px calc(var(--nav-h) + var(--nb) + 24px); }
 /* ---------- 底部导航 ---------- */
 nav.tabbar {
   position:fixed; left:0; right:0; bottom:0; z-index:30; height:calc(var(--nav-h) + var(--nb));
-  padding:6px 8px calc(var(--nb) + 6px); display:grid; grid-template-columns:repeat(5,1fr); gap:4px;
+  padding:6px 8px calc(var(--nb) + 6px); display:grid; grid-template-columns:repeat(6,1fr); gap:3px;
   background:var(--nav-bg); border-top:var(--rule);
 }
 nav.tabbar button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; border-radius:var(--r-in);
@@ -222,9 +222,27 @@ html.sheet-open { overflow:hidden; }   /* 有弹层打开时页面从根上不�
 .sheet-head { position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between; margin:0 -20px 6px; padding:14px 20px 8px;
   background:var(--sheet-bg); }
 .sheet-head .iconbtn { background:transparent; border-color:transparent; }
-#mSettings.gate .sheet-head .iconbtn { display:none; }   /* 登录面板不能被关闭, 所以不显示关闭按钮(显示一个点了没反应的按钮更糟) */
 .sheet p.note { font-size:13px; color:var(--muted); line-height:1.7; margin:8px 0 14px; }
 .sheet p.note { -webkit-user-select:none; user-select:none; }   /* 长按说明文字没有可复制的内容, 只会弹出系统的选择菜单 */
+
+/* ---------- 未登录预览 ----------
+   没登录时各数据页顶部的一条提示; 已登录时由脚本隐藏 */
+.guest { display:none; margin-top:12px; padding:12px 14px; border-radius:var(--r); background:var(--card-bg); border:1px solid var(--card-line); box-shadow:var(--shadow); /* taste-skill-ignore: 与页面上的其他面板相同, 石面/玻璃/金属的材质 */
+  font-size:12.5px; line-height:1.7; color:var(--muted); }
+html.guest-mode .guest { display:block; }
+.guest b { display:block; margin-bottom:2px; font-size:14px; font-weight:600; color:var(--txt); }
+
+/* ---------- 我的 ----------
+   未登录: 一张卡片说明登录入口; 已登录: 账号与车辆 + 电池容量。主题和关于不要求登录 */
+.me-card { margin-top:12px; padding:18px 16px; }
+.me-card b { display:block; font-size:16px; font-weight:600; }
+.me-card p { margin:8px 0 14px; font-size:13px; line-height:1.7; color:var(--muted); }
+.me-card .btn { margin-top:0; }
+#pg-me .acct, #pg-me .sec-title { margin-top:12px; }
+#pg-me .about-row { margin-top:4px; }
+#pg-me .actions { margin-top:8px; padding-bottom:4px; }
+/* 卡片里的说明文字: 颜色和行高写在样式里, 页面上不再写内联样式 */
+#pg-me .note { margin:8px 4px 0; font-size:12px; line-height:1.7; color:var(--muted); }
 
 /* ---------- 关于 ---------- */
 .about-row { display:flex; align-items:center; gap:10px; min-height:var(--tap); margin-top:18px; padding:0 4px; font-size:14px; cursor:pointer; }
@@ -285,7 +303,7 @@ html.sheet-open { overflow:hidden; }   /* 有弹层打开时页面从根上不�
 .captcha-img img { width:86px; height:22px; display:block; }
 .sms-btn { flex:none; width:auto; margin:0; padding:0 16px; min-height:var(--tap); font-size:13.5px; }
 .linklike { width:100%; min-height:40px; margin-top:10px; font-size:13px; color:var(--muted); text-decoration:underline; text-underline-offset:3px; }
-.box[hidden], #acctBox[hidden] { display:none; }
+.box[hidden], #acctBox[hidden], #meIn[hidden] { display:none; }
 
 /* ---------- 电价编辑行 ---------- */
 .trow { display:flex; align-items:center; gap:8px; margin:10px 0; color:var(--muted); font-size:13px; }

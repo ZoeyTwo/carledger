@@ -355,7 +355,7 @@ main { padding:0 16px calc(var(--nav-h) + var(--nb) + 24px); }
 /* ---------- 底部导航 ---------- */
 nav.tabbar {
   position:fixed; left:0; right:0; bottom:0; z-index:30; height:calc(var(--nav-h) + var(--nb));
-  padding:6px 8px calc(var(--nb) + 6px); display:grid; grid-template-columns:repeat(5,1fr); gap:4px;
+  padding:6px 8px calc(var(--nb) + 6px); display:grid; grid-template-columns:repeat(6,1fr); gap:3px;
   background:var(--nav-bg); border-top:var(--rule);
 }
 nav.tabbar button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; border-radius:var(--r-in);
@@ -376,9 +376,27 @@ html.sheet-open { overflow:hidden; }   /* 有弹层打开时页面从根上不�
 .sheet-head { position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between; margin:0 -20px 6px; padding:14px 20px 8px;
   background:var(--sheet-bg); }
 .sheet-head .iconbtn { background:transparent; border-color:transparent; }
-#mSettings.gate .sheet-head .iconbtn { display:none; }   /* 登录面板不能被关闭, 所以不显示关闭按钮(显示一个点了没反应的按钮更糟) */
 .sheet p.note { font-size:13px; color:var(--muted); line-height:1.7; margin:8px 0 14px; }
 .sheet p.note { -webkit-user-select:none; user-select:none; }   /* 长按说明文字没有可复制的内容, 只会弹出系统的选择菜单 */
+
+/* ---------- 未登录预览 ----------
+   没登录时各数据页顶部的一条提示; 已登录时由脚本隐藏 */
+.guest { display:none; margin-top:12px; padding:12px 14px; border-radius:var(--r); background:var(--card-bg); border:1px solid var(--card-line); box-shadow:var(--shadow); /* taste-skill-ignore: 与页面上的其他面板相同, 石面/玻璃/金属的材质 */
+  font-size:12.5px; line-height:1.7; color:var(--muted); }
+html.guest-mode .guest { display:block; }
+.guest b { display:block; margin-bottom:2px; font-size:14px; font-weight:600; color:var(--txt); }
+
+/* ---------- 我的 ----------
+   未登录: 一张卡片说明登录入口; 已登录: 账号与车辆 + 电池容量。主题和关于不要求登录 */
+.me-card { margin-top:12px; padding:18px 16px; }
+.me-card b { display:block; font-size:16px; font-weight:600; }
+.me-card p { margin:8px 0 14px; font-size:13px; line-height:1.7; color:var(--muted); }
+.me-card .btn { margin-top:0; }
+#pg-me .acct, #pg-me .sec-title { margin-top:12px; }
+#pg-me .about-row { margin-top:4px; }
+#pg-me .actions { margin-top:8px; padding-bottom:4px; }
+/* 卡片里的说明文字: 颜色和行高写在样式里, 页面上不再写内联样式 */
+#pg-me .note { margin:8px 4px 0; font-size:12px; line-height:1.7; color:var(--muted); }
 
 /* ---------- 关于 ---------- */
 .about-row { display:flex; align-items:center; gap:10px; min-height:var(--tap); margin-top:18px; padding:0 4px; font-size:14px; cursor:pointer; }
@@ -439,7 +457,7 @@ html.sheet-open { overflow:hidden; }   /* 有弹层打开时页面从根上不�
 .captcha-img img { width:86px; height:22px; display:block; }
 .sms-btn { flex:none; width:auto; margin:0; padding:0 16px; min-height:var(--tap); font-size:13.5px; }
 .linklike { width:100%; min-height:40px; margin-top:10px; font-size:13px; color:var(--muted); text-decoration:underline; text-underline-offset:3px; }
-.box[hidden], #acctBox[hidden] { display:none; }
+.box[hidden], #acctBox[hidden], #meIn[hidden] { display:none; }
 
 /* ---------- 电价编辑行 ---------- */
 .trow { display:flex; align-items:center; gap:8px; margin:10px 0; color:var(--muted); font-size:13px; }
@@ -643,7 +661,6 @@ html[data-skin="metal"] .stale { border-radius:3px; }
 .pv-receipt s { background:repeating-linear-gradient(90deg, var(--pvt) 0 4px, transparent 4px 8px); opacity:.5; }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
 .pv-ledger s { opacity:.35; }
 .pv-glass, .pv-metal { box-shadow:inset 0 1px 0 rgba(255,255,255,.16); }  /* taste-skill-ignore: 主题的材质本身(用户要的质感主题), 不是装饰 */
-
 </style>
 </head>
 <body>
@@ -655,8 +672,8 @@ html[data-skin="metal"] .stale { border-radius:3px; }
   </div>
   <div style="display:flex;gap:10px">
     <button class="iconbtn" id="btnRefresh" aria-label="刷新"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 5v6h-6"/></svg></button>
-    <button class="iconbtn" id="btnSettings" aria-label="设置">
-    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    <button class="iconbtn" id="btnSettings" aria-label="我的">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
   </button>
 </header>
 
@@ -664,6 +681,7 @@ html[data-skin="metal"] .stale { border-radius:3px; }
   <div id="refreshing" role="status" aria-live="polite"></div>
   <!-- 车况 -->
   <section class="page active" id="pg-home">
+<div class="guest" data-guest="车况"><b>「车况」页预览</b>登录后显示电量、续航、门窗和胎压。</div>
     <div class="hero">
       <div class="cell"><div class="v g num"><span id="vSoc">--</span><em>%</em></div><div class="k">剩余电量</div></div>
       <div class="cell"><div class="v num"><span id="vKm">--</span><em>km</em></div><div class="k">纯电续航</div></div>
@@ -689,6 +707,7 @@ html[data-skin="metal"] .stale { border-radius:3px; }
 
   <!-- 行程 -->
   <section class="page" id="pg-trips"><div class="pulldown"><div class="pull-hint"></div>
+<div class="guest" data-guest="行程"><b>「行程」页预览</b>登录后自动同步深蓝云端的行驶记录。</div>
     <div class="perbar">
       <div class="seg" id="tPerSeg" role="tablist" aria-label="按年或按月查看">
         <button type="button" data-unit="month" class="on" role="tab" aria-selected="true">月</button><button type="button" data-unit="year" role="tab" aria-selected="false">年</button></div>
@@ -708,6 +727,7 @@ html[data-skin="metal"] .stale { border-radius:3px; }
 
   <!-- 充电 -->
   <section class="page" id="pg-charge"><div class="pulldown"><div class="pull-hint"></div>
+<div class="guest" data-guest="充电"><b>「充电」页预览</b>登录后自动同步充电记录，并按分时电价估算电费。</div>
     <div class="perbar">
       <div class="seg" id="cPerSeg" role="tablist" aria-label="按年或按月查看">
         <button type="button" data-unit="month" class="on" role="tab" aria-selected="true">月</button><button type="button" data-unit="year" role="tab" aria-selected="false">年</button></div>
@@ -736,6 +756,7 @@ html[data-skin="metal"] .stale { border-radius:3px; }
 
   <!-- 电池 -->
   <section class="page" id="pg-batt">
+<div class="guest" data-guest="电池"><b>「电池」页预览</b>登录后显示电池健康和单体电压。</div>
     <div class="hero">
       <div class="cell"><div class="v g num" id="bDelta">--</div><div class="k">单体压差 V</div></div>
       <div class="cell"><div class="v num" id="bVolt">--</div><div class="k">系统总压 V</div></div>
@@ -762,6 +783,7 @@ html[data-skin="metal"] .stale { border-radius:3px; }
 
   <!-- 数据 -->
   <section class="page" id="pg-data">
+<div class="guest" data-guest="数据"><b>「数据」页预览</b>登录后显示每日里程、每月里程和电量走势。</div>
     <div class="sec-title"><span>近 30 天每日里程</span><small id="dKmTotal"></small></div>
     <div class="card"><div class="chart-tip" id="kmTip">点按柱子查看数值</div><svg class="chart touch" id="kmChart" viewBox="0 0 340 150" role="img" aria-label="每日里程柱状图"></svg></div>
     <div class="sec-title"><span>每月里程</span><small id="dMonTotal"></small></div>
@@ -769,31 +791,37 @@ html[data-skin="metal"] .stale { border-radius:3px; }
     <div class="sec-title"><span>电量走势</span><small id="dSocRange"></small></div>
     <div class="card"><div class="chart-tip" id="socTip">点按曲线查看数值</div><svg class="chart touch" id="socChart" viewBox="0 0 340 150" role="img" aria-label="电量走势图"></svg></div>
   </section>
-</main>
 
-<nav class="tabbar" id="tabbar"></nav>
-
-<!-- 设置 / 登录 -->
-<div class="mask" id="mSettings"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
-  <div class="sheet-head sticky"><h3 id="settingsTitle">设置</h3>
-    <button class="iconbtn" data-close aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
-
-  <!-- 已登录时显示: 账号与车辆信息, 全部来自深蓝账号 -->
-  <div id="acctBox" hidden>
-    <div class="acct">
-      <div class="kv"><span>手机号</span><b class="num" id="acctMobile">--</b></div>
-      <div class="kv"><span>车名</span><b id="acctCar">--</b></div>
-      <div class="kv"><span>车型</span><b id="acctModel">--</b></div>
-      <div class="kv"><span>车牌</span><b id="acctPlate">--</b></div>
-      <div class="kv"><span>车架号</span><b class="num" id="acctVin">--</b></div>
+  <!-- 我的: 账号与车辆 / 主题 / 关于。未登录时这里是登录入口, 其余页面照常可以预览 -->
+  <section class="page" id="pg-me">
+    <!-- 未登录 -->
+    <div id="meOut">
+      <div class="card me-card">
+        <b>登录后查看你的车</b>
+        <p>用深蓝 App 注册的手机号登录。账号凭证只保存在本机，不会经过任何第三方服务器。</p>
+        <button class="btn" id="btnMeLogin">登录深蓝账号</button>
+      </div>
     </div>
-    <!-- 电池容量: App 自动测算; 用户也可以填写, 填写的值优先(深蓝云端不提供这个数据) -->
-    <div class="sec-title"><span>电池容量</span></div>
-    <div class="acct">
-      <div class="kv"><span>容量</span><b class="num" id="acctCap">待测算</b></div>
+    <!-- 已登录: 账号与车辆信息, 全部来自深蓝账号 -->
+    <div id="acctBox" hidden>
+      <div class="sec-title"><span>账号与车辆</span></div>
+      <div class="acct">
+        <div class="kv"><span>手机号</span><b class="num" id="acctMobile">--</b></div>
+        <div class="kv"><span>车名</span><b id="acctCar">--</b></div>
+        <div class="kv"><span>车型</span><b id="acctModel">--</b></div>
+        <div class="kv"><span>车牌</span><b id="acctPlate">--</b></div>
+        <div class="kv"><span>车架号</span><b class="num" id="acctVin">--</b></div>
+      </div>
+      <!-- 电池容量: App 自动测算; 用户也可以填写, 填写的值优先(深蓝云端不提供这个数据) -->
+      <div class="sec-title"><span>电池容量</span></div>
+      <div class="acct">
+        <div class="kv"><span>容量</span><b class="num" id="acctCap">待测算</b></div>
+      </div>
+      <p class="note" id="capSource" style="font-size:12px;color:var(--muted);margin:8px 4px 0;line-height:1.7">App 会在车辆充电时自动测算，也可以手动填写</p>
+      <div class="actions"><button class="btn ghost" id="btnEditCap">手动填写电池容量</button></div>
     </div>
-    <p class="note" id="capSource" style="font-size:12px;color:var(--muted);margin:8px 4px 0;line-height:1.7">App 会在车辆充电时自动测算，也可以手动填写</p>
-    <div class="actions"><button class="btn ghost" id="btnEditCap">手动填写电池容量</button></div>
+
+    <!-- 主题和关于不要求登录: 没登录的人也能先挑外观、看介绍 -->
     <div class="sec-title"><span>主题</span><small>每套主题自带浅色或深色</small></div>
     <div id="skinList" role="radiogroup" aria-label="主题">
       <button type="button" class="skin-opt" data-skin="ledger" role="radio">
@@ -825,13 +853,23 @@ html[data-skin="metal"] .stale { border-radius:3px; }
       <span>关于车辆账本</span><small id="aboutVer">版本 --</small>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
     </div>
-    <div class="actions">
-      <button class="btn ghost" id="btnRelogin">切换账号</button>
-      <button class="btn danger" id="btnForget">清除本机数据</button>
+    <!-- 这两项只在已登录时显示 -->
+    <div id="meIn" hidden>
+      <div class="actions">
+        <button class="btn ghost" id="btnRelogin">切换账号</button>
+        <button class="btn danger" id="btnForget">清除本机数据</button>
+      </div>
     </div>
-  </div>
+  </section>
+</main>
 
-  <!-- 未登录时显示: 短信登录 -->
+<nav class="tabbar" id="tabbar"></nav>
+
+<!-- 登录: 短信登录 / 用令牌连接。从"我的"页进入, 可以随时关闭 -->
+<div class="mask" id="mSettings"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="sheet-head sticky"><h3 id="settingsTitle">登录深蓝账号</h3>
+    <button class="iconbtn" data-close aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+
   <div id="loginBox">
     <p class="note">用深蓝 App 注册的手机号登录。账号凭证只保存在本机，不会经过任何第三方服务器。</p>
     <div class="field"><label for="fMobile">手机号</label>
