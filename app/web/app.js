@@ -1386,14 +1386,15 @@
   }
 
   // 行程页: 跟随所选期间(某月或某年)。按月 = 汇总 + 每日里程图 + 这个月的行程; 按年 = 汇总 + 每月里程图, 点柱子后可进入某个月
-  // 一趟行程的费用(估算): "约 ¥1.90", 烧过油的拆成电费和油费两项。算不出来(没有云端明细)时返回空
+  // 一趟行程的费用(估算): "约 ¥1.90", 烧过油的拆成电费和油费两项。算不出来(没有云端明细)时返回空。
+  // 放在里程那一格里面、里程的下面: 不参与这一行的排布, 时间 / 均速 / 能耗的宽度不受影响
   function costRow(c) {
     if (!c) return '';
     const parts = [];
     if (c.elec != null) parts.push(c.lit > 0 ? `电 ¥${fmt(c.elec, 2)}` : `约 ¥${fmt(c.elec, 2)}`);
     if (c.oil != null) parts.push(`油 ¥${fmt(c.oil, 2)}`);
     else if (c.lit > 0) parts.push(`油 ${fmt(c.lit, 2)} 升`);
-    return parts.length ? `<div class="cost">${parts.join(' · ')}</div>` : '';
+    return parts.length ? `<em class="cost">${parts.join(' · ')}</em>` : '';
   }
 
   function renderTrips() {
@@ -1525,7 +1526,7 @@
       ${g.list.map(t => `
         <div class="ev"><div class="time">${hm(t.start)}<i>→</i>${hm(t.end)}</div>
           <div class="meta">${span(t.end - t.start, true)}${useCloud ? `<span>均速 <b>${fmt(t.speed, 0)}</b> km/h</span><span>能耗 <b>${fmt(t.kwh100, 1)}</b> kWh/100km</span>` : ''}</div>
-          <div class="val"><b>${fmt(distOf(t), 1)}</b><small>km</small></div>${costRow(costOf[t.start])}</div>`).join('')}</div>`).join('') + openRow;
+          <div class="val"><b>${fmt(distOf(t), 1)}</b><small>km</small>${costRow(costOf[t.start])}</div></div>`).join('')}</div>`).join('') + openRow;
     if (!year && !body) {
       // 云端每日汇总里有里程, 但行程明细还没取到: 是"还在同步", 不是"没有行驶"
       const waiting = (rg.km > 0 && !list.length && !!syncing) || busy || !known;

@@ -152,8 +152,8 @@ main { position:relative; padding:0 16px calc(var(--nav-h) + var(--nb) + 24px); 
 .ev .val { flex:none; min-width:74px; text-align:right; font-variant-numeric:tabular-nums; }
 .ev .val b { font-size:16px; font-weight:600; }
 .ev .val small { font-size:12px; color:var(--muted); margin-left:2px; }
-/* 一趟行程的费用(估算), 在里程下面一行 */
-.ev .cost { flex-basis:100%; order:10; margin:-5px 0 1px; font-size:12px; line-height:1.5; color:var(--muted); font-variant-numeric:tabular-nums; }
+/* 一趟行程的费用(估算): 在里程那一格里、里程的下面(与 .ev .val em 同样是块级小字), 不参与整行的排布 */
+.ev .val em.cost { display:block; margin-top:1px; font-size:12px; line-height:1.5; }
 /* 费用卡片里"填写油价 / 修改油价"的入口: 看起来像链接, 点击区域不小于 44px */
 .kv .linklike { width:auto; min-height:44px; margin:-12px 0; padding:0 2px; font-size:14px; font-weight:500; color:var(--green); text-decoration:none; }
 .kv small { font-size:12px; font-weight:400; color:var(--muted); margin-left:4px; }
