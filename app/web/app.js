@@ -300,9 +300,39 @@
       return tokenError(r);
     }
     S.car = r.data;
-    $('hTitle').textContent = S.car.carName || '车辆账本';
-    // 副标题: 车系 + 具体配置名(都来自深蓝账号里的车辆信息)
+    // 按官方数据判断能源类型: 车辆详情里有一个功能配置对象(官方 App 存成 funcodeMap),
+    // 键是 "#功能码", 其中 "#oil"=1 表示这辆车有油箱(增程/插混), "#hydrogen"=1 是氢能; 都没有就是纯电。
+    // 不用车型名判断: 配置名怎么起是厂家的事, 官方自己的功能码才是权威。
+    // 这个判断决定油费行、对比油耗是否必填(纯电车没有本车实际油耗)。
+    // 功能码对象缺失(老版本字段没下发)时退回按配置名猜, 并记住这次降级(见 deepal.js)。
     const model = [S.car.seriesName, S.car.confName].filter(Boolean).join(' ');
+    // 功能码在云端响应里是一段 JSON 字符串(官方 App 拿到后自己再 parse 一次), 这里也一样;
+    // 万一哪天云端直接给对象, 也能用。内容是嵌套对象(按功能分组), #oil 等功能码可能埋在任意一层 —
+    // 官方 App(CarConfigManager)是把所有层级拍平成一张 funcodeMap 再查, 这里同样拍平。
+    let fun = null;
+    try {
+      const raw = S.car.json;
+      const top = typeof raw === 'string' ? JSON.parse(raw) : (raw && typeof raw === 'object' ? raw : null);
+      if (top && typeof top === 'object' && !Array.isArray(top)) {
+        fun = {};
+        const walk = o => {
+          for (const [k, v] of Object.entries(o)) {
+            if (v && typeof v === 'object' && !Array.isArray(v)) walk(v);
+            else if (!(k in fun)) fun[k] = v;   // 同名键以先出现为准(实测各层没有重名)
+          }
+        };
+        walk(top);
+      }
+    } catch (e) { fun = null; }   // 字符串坏了等价于没下发: 走降级
+    if (fun) {
+      S.isEREV = fun['#oil'] == 1 || fun['#hydrogen'] == 1;
+      S.energySrc = 'code';
+    } else {
+      S.isEREV = /增程|混动/.test(model);
+      S.energySrc = 'name';
+    }
+    $('hTitle').textContent = S.car.carName || '车辆账本';
+    // 副标题: 车系 + 具体配置名(都来自深蓝账号里的车辆信息), model 已在上面算过
     $('hSub').textContent = `${model} ${S.car.plateNumber || ''}`.trim() || '已连接';
     renderAccount();
     poll();
@@ -806,12 +836,11 @@
     $('btnTariffAdd').addEventListener('click', () => addTariffRow(0, 24, 0.58));
     $('btnTariffSave').addEventListener('click', saveTariff);
     // 油价与油电对比合用一个面板。油价填了才算油费和对比; 对比油耗留空时增程车用本车实际油耗, 纯电车没有实际油耗所以必须填。
-    // noOwnFuel 由 renderTrips 根据所选期间的行程里有没有出现过油耗来设置(纯电车恒为 true)
     $('btnOilSave').addEventListener('click', () => {
       const rawOil = $('fOil').value.trim(), rawFuel = $('fCmp').value.trim();
       const price = parseFloat($('fOil').value), fuel = parseFloat($('fCmp').value);
       if (rawOil && !(price >= 0.01 && price <= 30)) { $('fOilErr').textContent = '请填写 0.01–30 之间的油价（元 / 升）'; return; }
-      if (noOwnFuel && !rawFuel) { $('fCmpErr').textContent = '纯电车没有实际油耗，请填一个用来对比的油耗'; return; }
+      if (!S.isEREV && !rawFuel) { $('fCmpErr').textContent = '纯电车没有实际油耗，请填一个用来对比的油耗'; return; }
       if (rawFuel && !(fuel >= 1 && fuel <= 30)) { $('fCmpErr').textContent = '请填写 1–30 之间的油耗（升 / 100 公里）'; return; }
       S.settings.cmpFuel = rawFuel ? +fuel.toFixed(1) : 0;
       if (rawOil) saveOilPrice(price); else saveOilPrice(0);
@@ -1400,9 +1429,6 @@
   // 行程页: 跟随所选期间(某月或某年)。按月 = 汇总 + 每日里程图 + 这个月的行程; 按年 = 汇总 + 每月里程图, 点柱子后可进入某个月
   // 一趟行程的费用(估算): "约 ¥1.90", 烧过油的拆成电费和油费两项。算不出来(没有云端明细)时返回空。
   // 放在里程那一格里面、里程的下面: 不参与这一行的排布, 时间 / 均速 / 能耗的宽度不受影响
-  // 所选期间的行程里没有本车实际油耗可用(纯电车恒为如此): 这时对比油耗必须由用户填。
-  // 由 renderTrips 设置, 由油价面板的保存按钮读取。声明在模块级, 两个函数才都能访问
-  let noOwnFuel = false;
 
   function costRow(c) {
     if (!c) return '';
@@ -1493,7 +1519,8 @@
     // 金额按"分"累加后再转回元: 逐项先舍入再相加会累积误差, 浮点直接相加会出现 0.1 + 0.2 式的尾数
     const cents = x => Math.round(x * 100);
     elecSum = cents(elecSum); oilSum = cents(oilSum);
-    const hasOil = litKm > 0;
+    // 油费行: 增程车所选期间烧过油才显示; 纯电车永远不显示(即使历史数据里有异常的油耗值)
+    const hasOil = S.isEREV && litKm > 0;
     const oilKnown = hasOil && price > 0;
     const partial = !year && (!!syncing || rg.missing > 0);     // 行程明细还在同步时合计偏小
     const km = sum(daysOfYear.filter(d => days[d] && days[d].km > 0), d => days[d].km);
@@ -1512,7 +1539,7 @@
       const row = (k, v, extra) => `<div class="kv"><span>${k}</span><b class="num">${v}${extra ? `<small>${extra}</small>` : ''}</b></div>`;
       // 入口都打开同一个面板(油价 + 对比油耗)。"本车实际油耗"只在所选期间烧过油时才有: 增程车可以留空对比油耗, 纯电车必须填
       const entry = text => `<button type="button" class="linklike" data-open="oil">${text}</button>`;
-      const needFuel = !hasOil;                          // 没有本车实际油耗可用
+      const needFuel = !S.isEREV;                        // 纯电车: 没有本车实际油耗, 对比油耗必须填(按官方功能码判断, 与所选期间的数据无关)
       const cmpReady = price > 0 && cmpFuel > 0;
       costCard.innerHTML =
         // 纯电车只有电费一项: 不再重复一行"合计"(它和电费是同一个数), 每公里均价直接放在电费下面
@@ -1538,7 +1565,6 @@
       };
       for (const b of costCard.querySelectorAll('[data-open="oil"]')) b.addEventListener('click', openOil);
       // 保存时要知道有没有本车实际油耗可用(决定对比油耗是否必填)
-      noOwnFuel = needFuel;
       $('tCostNote').textContent = price > 0 ? `油价 ${fmt(price, 2)} 元 / 升` : '估算';
     }
 

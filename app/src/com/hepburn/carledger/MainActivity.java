@@ -160,7 +160,9 @@ public class MainActivity extends Activity {
         barsForSkin.run();
         watchKeyboard();
         web.loadUrl(START);
+
     }
+
 
     /**
      * 键盘避让。窗口是全屏沉浸模式(内容铺到系统栏下面), 键盘弹出时窗口不会自己缩小,
