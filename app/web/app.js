@@ -657,7 +657,9 @@
   }
   let refreshing = null;
   function refreshNow() {
-    if (!S.token || !S.carId) { toast('请先登录'); return refreshing; }
+    if (!S.token) { toast('请先登录'); return refreshing; }
+    // 已登录但还没选车(账号下有多辆车, 选车面板被返回键关掉了): 重新拉车辆列表再选
+    if (!S.carId) { autoPickCar(); return refreshing; }
     if (refreshing) return refreshing;
     const ind = $('refreshing');
     ind.textContent = '正在更新…'; ind.classList.add('show');
@@ -780,6 +782,25 @@
     setInterval(autoSync, 60000);
   }
 
+  // 返回(系统返回键 / 返回手势): 一层一层往回退, 退到头了才让 App 退到后台。
+  // 原生层调用这里, 返回 true 表示页面已经处理, false 表示页面已经退到最上层。
+  //   1. 有弹层打开: 关掉最上面那个
+  //   2. 不在车况页: 回到车况页
+  //   3. 已在车况页: 交给系统(退到后台)
+  window.__back = () => {
+    const open = document.querySelectorAll('.mask.show');
+    if (open.length) {
+      const m = open[open.length - 1];
+      if (m.id === 'mConfirm') { const r = S.confirmRes; S.confirmRes = null; if (r) r(false); }
+      closeSheet(m.id);
+      // 选车面板没有关闭按钮: 这里当作"先不选"。凭证还在, 点右上角刷新会重新弹出选车面板
+      if (m.id === 'mPick') $('hSub').textContent = '请选择车辆';
+      return true;
+    }
+    if (S.active !== 'home') { switchTab('home'); return true; }
+    return false;
+  };
+
   function dismiss(id) {
     closeSheet(id);
     const r = S.confirmRes;
@@ -799,6 +820,7 @@
     license: 'https://github.com/ZoeyTwo/carledger/blob/main/LICENSE',
     // 每个版本一段: [版本号, 日期, 更新内容]。最新一个版本显示在"关于"页面
     log: [
+      ['2.3', '2026-12-31', ['返回键和返回手势改为逐级返回: 先关面板, 再回车况页, 最后才退出']],
       ['2.2', '2026-12-31', ['新增"我的"页: 登录、账号与车辆、主题和关于都在这里', '未登录也能进入 App 预览各个页面、更换主题', '登录面板可以随时关闭']],
       ['2.1', '2026-12-31', ['新增"关于"页面', '新增六套主题：账页、石面、仪表、凭条、玻璃、金属', '修复未登录时登录面板后面的页面能被拖动的问题', '修复新系统上输入法弹出后登录面板被顶到状态栏底下的问题']],
     ],

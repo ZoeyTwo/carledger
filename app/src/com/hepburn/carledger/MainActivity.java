@@ -813,8 +813,13 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        // 页面里的弹层由页面自己关闭; 返回键不离开应用, 避免控车时误触退出
-        moveTaskToBack(true);
+        // 先问页面: 有弹层就关弹层, 不在首页就回首页。页面退到最上层了才退到后台
+        if (web == null) { super.onBackPressed(); return; }
+        web.evaluateJavascript("(window.__back && window.__back()) === true", value -> {
+            // 页面脚本没加载好、或没有这个函数时, value 不是 "true", 按退到最上层处理
+            boolean handled = "true".equals(value);
+            if (!handled) moveTaskToBack(true);
+        });
     }
 
     @Override
