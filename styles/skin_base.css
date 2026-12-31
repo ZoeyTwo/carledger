@@ -337,6 +337,7 @@ html.guest-mode .guest { display:block; }
 .field input::placeholder { color:var(--input-ph); opacity:1; }
 .field input:focus { outline:none; border-color:var(--muted); }
 .field-err { font-size:12.5px; color:var(--neg); margin-top:6px; min-height:18px; }
+.field .hint { font-size:12.5px; line-height:1.6; color:var(--muted); margin-top:-10px; margin-bottom:4px; }
 .acct { border-radius:var(--r); padding:0 14px; margin-top:12px; box-shadow:var(--shadow); /* taste-skill-ignore: 石面石板/玻璃/金属面板的材质; 账页、仪表、凭条里 --shadow 为 none */ }
 .btn { width:100%; min-height:48px; border-radius:var(--r-in); background:var(--txt); color:var(--bg0); font-weight:600; font-size:15px; transition:transform .12s ease; }
 .btn:active { transform:scale(.985); }

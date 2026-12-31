@@ -805,31 +805,21 @@
     }
     $('btnTariffAdd').addEventListener('click', () => addTariffRow(0, 24, 0.58));
     $('btnTariffSave').addEventListener('click', saveTariff);
-    // 油价: 云端不提供, 由用户按实际加油的单价填写; 填了才算油费
+    // 油价与油电对比合用一个面板。油价填了才算油费和对比; 对比油耗留空时增程车用本车实际油耗, 纯电车没有实际油耗所以必须填。
+    // noOwnFuel 由 renderTrips 根据所选期间的行程里有没有出现过油耗来设置(纯电车恒为 true)
     $('btnOilSave').addEventListener('click', () => {
-      const v = parseFloat($('fOil').value);
-      if (!(v >= 0.01 && v <= 30)) { $('fOilErr').textContent = '请填写 0.01–30 之间的油价（元 / 升）'; return; }
-      saveOilPrice(v);
+      const rawOil = $('fOil').value.trim(), rawFuel = $('fCmp').value.trim();
+      const price = parseFloat($('fOil').value), fuel = parseFloat($('fCmp').value);
+      if (rawOil && !(price >= 0.01 && price <= 30)) { $('fOilErr').textContent = '请填写 0.01–30 之间的油价（元 / 升）'; return; }
+      if (noOwnFuel && !rawFuel) { $('fCmpErr').textContent = '纯电车没有实际油耗，请填一个用来对比的油耗'; return; }
+      if (rawFuel && !(fuel >= 1 && fuel <= 30)) { $('fCmpErr').textContent = '请填写 1–30 之间的油耗（升 / 100 公里）'; return; }
+      S.settings.cmpFuel = rawFuel ? +fuel.toFixed(1) : 0;
+      if (rawOil) saveOilPrice(price); else saveOilPrice(0);
       closeSheet('mOil');
-      toast(`油价已设为 ${fmt(v, 2)} 元 / 升`);
+      toast(rawOil ? `油价已设为 ${fmt(price, 2)} 元 / 升` : '已保存');
     });
     $('btnOilClear').addEventListener('click', () => { saveOilPrice(0); closeSheet('mOil'); toast('已停止计算油费'); });
-    // 油电对比用的油耗: 同样的里程如果全烧油, 按百公里多少升来算
-    $('btnCmpSave').addEventListener('click', () => {
-      const v = parseFloat($('fCmp').value);
-      if (!(v >= 1 && v <= 30)) { $('fCmpErr').textContent = '请填写 1–30 之间的油耗（升 / 100 公里）'; return; }
-      S.settings.cmpFuel = +v.toFixed(1);
-      localStorage.setItem('dl:settings', JSON.stringify(S.settings));
-      closeSheet('mCmp');
-      toast(`对比油耗已设为 ${fmt(v, 1)} 升 / 100 公里`);
-      if (S.active === 'trips') renderTrips();
-    });
-    $('btnCmpReset').addEventListener('click', () => {
-      S.settings.cmpFuel = 0;
-      localStorage.setItem('dl:settings', JSON.stringify(S.settings));
-      closeSheet('mCmp');
-      if (S.active === 'trips') renderTrips();
-    });
+
     function saveOilPrice(v) {
       S.settings.oilPrice = +v.toFixed(2);
       localStorage.setItem('dl:settings', JSON.stringify(S.settings));
@@ -887,6 +877,9 @@
     license: 'https://github.com/ZoeyTwo/carledger/blob/main/LICENSE',
     // 每个版本一段: [版本号, 日期, 更新内容]。最新一个版本显示在"关于"页面
     log: [
+      ['2.7', '2026-12-31', ['油价和对比油耗合并到一个面板里, 卡片下只留一个入口',
+        '纯电车: 行驶费用里不再重复显示合计, 对比油耗必须填写',
+        '修复此前版本里行程页渲染时可能报错的问题']],
       ['2.6', '2026-12-31', ['充电页: 每一次充电的记录下方显示这次充电的电费(估算)',
         '行程页按年查看时也有行驶费用了; 按月、按年都新增"比全烧油省多少"的对比, 对比油耗可以修改',
         '电池页的单体电压分布图改为单一颜色']],
@@ -1407,6 +1400,10 @@
   // 行程页: 跟随所选期间(某月或某年)。按月 = 汇总 + 每日里程图 + 这个月的行程; 按年 = 汇总 + 每月里程图, 点柱子后可进入某个月
   // 一趟行程的费用(估算): "约 ¥1.90", 烧过油的拆成电费和油费两项。算不出来(没有云端明细)时返回空。
   // 放在里程那一格里面、里程的下面: 不参与这一行的排布, 时间 / 均速 / 能耗的宽度不受影响
+  // 所选期间的行程里没有本车实际油耗可用(纯电车恒为如此): 这时对比油耗必须由用户填。
+  // 由 renderTrips 设置, 由油价面板的保存按钮读取。声明在模块级, 两个函数才都能访问
+  let noOwnFuel = false;
+
   function costRow(c) {
     if (!c) return '';
     const parts = [];
@@ -1513,26 +1510,35 @@
     if (costable) {
       // 说明文字(如对比油耗的取值)放在数值的下方, 不和数值挤在一行: 内容长时会把左边的标题挤到折行
       const row = (k, v, extra) => `<div class="kv"><span>${k}</span><b class="num">${v}${extra ? `<small>${extra}</small>` : ''}</b></div>`;
-      const oilEntry = price > 0 ? '修改油价' : '填写油价';
+      // 入口都打开同一个面板(油价 + 对比油耗)。"本车实际油耗"只在所选期间烧过油时才有: 增程车可以留空对比油耗, 纯电车必须填
+      const entry = text => `<button type="button" class="linklike" data-open="oil">${text}</button>`;
+      const needFuel = !hasOil;                          // 没有本车实际油耗可用
+      const cmpReady = price > 0 && cmpFuel > 0;
       costCard.innerHTML =
-        row('电费', costN || !partial ? `¥${fmt(elecSum / 100, 2)}` : '--')
-        + (hasOil ? row('油费', oilKnown ? `¥${fmt(oilSum / 100, 2)}` : `<button type="button" class="linklike" data-open="oil">${oilEntry}</button>`, `约 ${fmt(litSum, 1)} 升`) : '')
-        + row('合计', done ? `¥${fmt(total, 2)}` : '--', done && km > 0 ? `${fmt(total / km, 2)} 元/km` : partial ? '明细同步中' : '')
+        // 纯电车只有电费一项: 不再重复一行"合计"(它和电费是同一个数), 每公里均价直接放在电费下面
+        row('电费', hasOil ? (costN || !partial ? `¥${fmt(elecSum / 100, 2)}` : '--')
+          : (done ? `¥${fmt(total, 2)}` : '--'), !hasOil && done && km > 0 ? `${fmt(total / km, 2)} 元/km` : (!hasOil && partial ? '明细同步中' : ''))
+        + (hasOil ? row('油费', oilKnown ? `¥${fmt(oilSum / 100, 2)}` : entry(price > 0 ? '修改油价' : '填写油价'), `约 ${fmt(litSum, 1)} 升`) : '')
+        + (hasOil ? row('合计', done ? `¥${fmt(total, 2)}` : '--', done && km > 0 ? `${fmt(total / km, 2)} 元/km` : partial ? '明细同步中' : '') : '')
         // 比纯油车省了多少: 同样里程全烧油的油费, 减去实际的电费加油费。
         // 需要油价和对比油耗两个数: 增程车没填对比油耗时用本车实际油耗; 纯电车没有实际油耗, 要用户填一个
         + (price <= 0
-          ? row('比全烧油省', hasOil ? '填写油价后可对比' : '--', hasOil ? '' : '需要一个油耗作对比')
-          : cmpFuel > 0
-            ? row('比全烧油省', done ? `¥${fmt(saved, 2)}` : '--', `${fmt(cmpFuel, 1)} 升/100km 全烧油约 ¥${fmt(fuelOnly, 2)}`)
-            : row('比全烧油省', '<button type="button" class="linklike" data-open="cmp">填写对比油耗</button>'));
-      if (hasOil && oilKnown) costCard.insertAdjacentHTML('beforeend', '<button type="button" class="linklike" data-open="oil">修改油价</button>');
-      const openOil = () => { $('fOil').value = price > 0 ? price : ''; $('fOilErr').textContent = ''; openSheet('mOil'); };
-      // 油价的入口: 没填时在油费那一行里填, 填过之后在卡片下面修改(两个 id 不能相同, 否则后一个绑定不上事件)
+          ? row('比全烧油省', '--', needFuel ? '填写油价和对比油耗后可对比' : '填写油价后可对比')
+          : needFuel && !(S.settings.cmpFuel > 0)
+            ? row('比全烧油省', entry('填写对比油耗'))
+            : row('比全烧油省', done ? `¥${fmt(saved, 2)}` : '--', `${fmt(cmpFuel, 1)} 升/100km 全烧油约 ¥${fmt(fuelOnly, 2)}`));
+      // 卡片下面只放一个入口, 同时改油价和对比油耗。对比还算不出来时不放: 那时对比行里已经有"填写"的入口, 再放一个就重复了
+      if (price > 0 && (S.settings.cmpFuel > 0 || !needFuel)) costCard.insertAdjacentHTML('beforeend', entry('修改油价 / 对比油耗'));
+      const openOil = () => {
+        $('fOil').value = price > 0 ? price : ''; $('fOilErr').textContent = '';
+        $('fCmp').value = S.settings.cmpFuel > 0 ? S.settings.cmpFuel : ''; $('fCmpErr').textContent = '';
+        // 纯电车没有本车实际油耗: 对比油耗必须填, 输入框下面的说明跟着变
+        $('cmpHint').textContent = needFuel ? '这辆车没有实际油耗，请填一个用来对比的油耗。' : '留空则用本车烧油行驶时的实际油耗。';
+        openSheet('mOil');
+      };
       for (const b of costCard.querySelectorAll('[data-open="oil"]')) b.addEventListener('click', openOil);
-      // 对比油耗的入口: 填了油价之后, 没有可比的油耗时在对比行里填; 已经能对比时, 卡片下面可以修改
-      if (price > 0 && cmpFuel > 0 && done) costCard.insertAdjacentHTML('beforeend', '<button type="button" class="linklike" data-open="cmp">修改对比油耗</button>');
-      const openCmp = () => { $('fCmp').value = S.settings.cmpFuel > 0 ? S.settings.cmpFuel : ''; $('fCmpErr').textContent = ''; openSheet('mCmp'); };
-      for (const b of costCard.querySelectorAll('[data-open="cmp"]')) b.addEventListener('click', openCmp);
+      // 保存时要知道有没有本车实际油耗可用(决定对比油耗是否必填)
+      noOwnFuel = needFuel;
       $('tCostNote').textContent = price > 0 ? `油价 ${fmt(price, 2)} 元 / 升` : '估算';
     }
 

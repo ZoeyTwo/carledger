@@ -493,6 +493,7 @@ html.guest-mode .guest { display:block; }
 .field input::placeholder { color:var(--input-ph); opacity:1; }
 .field input:focus { outline:none; border-color:var(--muted); }
 .field-err { font-size:12.5px; color:var(--neg); margin-top:6px; min-height:18px; }
+.field .hint { font-size:12.5px; line-height:1.6; color:var(--muted); margin-top:-10px; margin-bottom:4px; }
 .acct { border-radius:var(--r); padding:0 14px; margin-top:12px; box-shadow:var(--shadow); /* taste-skill-ignore: 石面石板/玻璃/金属面板的材质; 账页、仪表、凭条里 --shadow 为 none */ }
 .btn { width:100%; min-height:48px; border-radius:var(--r-in); background:var(--txt); color:var(--bg0); font-weight:600; font-size:15px; transition:transform .12s ease; }
 .btn:active { transform:scale(.985); }
@@ -969,30 +970,21 @@ html[data-skin="metal"] .stale { border-radius:3px; }
 </div></div>
 
 <!-- 油价(只在所选期间的行程里出现过油耗时才有入口; 纯电车型不会看到) -->
+<!-- 油价与油电对比: 油价必填才算油费和对比; 对比油耗留空时增程车用本车实际油耗, 纯电车必须填 -->
 <div class="mask" id="mOil"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="oilTitle">
-  <div class="sheet-head"><h3 id="oilTitle">油价</h3>
+  <div class="sheet-head"><h3 id="oilTitle">油价与油电对比</h3>
     <button class="iconbtn" data-close aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
-  <p class="note">按你实际加油的单价填写，行驶费用里的油费按它估算。</p>
+  <p class="note">行驶费用里的油费按油价估算；同样的里程如果全靠烧油要花多少，按对比油耗估算。</p>
   <div class="field"><label for="fOil">油价 (元 / 升)</label>
     <input type="number" id="fOil" inputmode="decimal" min="0.01" max="30" step="0.01" placeholder="例如 7.85" autocomplete="off">
     <div class="field-err" id="fOilErr"></div></div>
+  <div class="field"><label for="fCmp">对比油耗 (升 / 100 公里)</label>
+    <input type="number" id="fCmp" inputmode="decimal" min="1" max="30" step="0.1" placeholder="例如 7.5" autocomplete="off">
+    <div class="field-err" id="fCmpErr"></div>
+    <div class="hint" id="cmpHint"></div></div>
   <div class="actions">
     <button class="btn ghost" id="btnOilClear">不再计算油费</button>
     <button class="btn" id="btnOilSave">保存</button>
-  </div>
-</div></div>
-
-<!-- 油电对比用的油耗(填了油价之后才有入口) -->
-<div class="mask" id="mCmp"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cmpTitle">
-  <div class="sheet-head"><h3 id="cmpTitle">对比油耗</h3>
-    <button class="iconbtn" data-close aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
-  <p class="note">同样的里程如果全靠烧油，按百公里多少升来算油费，用来和实际的电费、油费作对比。填你家另一台油车的油耗，或者一个你觉得合理的数。</p>
-  <div class="field"><label for="fCmp">对比油耗 (升 / 100 公里)</label>
-    <input type="number" id="fCmp" inputmode="decimal" min="1" max="30" step="0.1" placeholder="例如 7.5" autocomplete="off">
-    <div class="field-err" id="fCmpErr"></div></div>
-  <div class="actions">
-    <button class="btn ghost" id="btnCmpReset">改用本车实际油耗</button>
-    <button class="btn" id="btnCmpSave">保存</button>
   </div>
 </div></div>
 
