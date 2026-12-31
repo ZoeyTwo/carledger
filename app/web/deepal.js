@@ -143,7 +143,7 @@ const Deepal = (() => {
     if (d && String(d.code) === '-1') d.netFail = (d.msg || '').includes('网络');
     return d;
   }
-  // 某月的每日里程汇总。返回 {ok, days: {YYYYMMDD: {km, hours, kwh100, oil100, speed}}}
+  // 某月的每日里程汇总。返回 {ok, days: {YYYYMMDD: {km, oilKm, hours, kwh100, oil100, speed}}}
   async function monthDays(token, carId, month) {
     const d = await report('dayTrend', token, carId, { month });
     if (!d || d.code !== 200 || !d.data) return { ok: false, code: d && d.code, msg: (d && d.msg) || '', netFail: !!(d && d.netFail) };
@@ -152,7 +152,8 @@ const Deepal = (() => {
       if (!v || typeof v !== 'object') continue;
       const km = Number(v.dayTotalMileage);
       days[k] = { km: isFinite(km) ? km : 0, hours: Number(v.dayDriverTime) || 0, kwh100: Number(v.dayAveragePowerConsumption) || 0,
-        oil100: Number(v.dayAverageFuelConsumption) || 0, speed: Number(v.dayDriveAverageSpeed) || 0, trips: Number(v.tripSize) || 0 };
+        oil100: Number(v.dayAverageFuelConsumption) || 0, speed: Number(v.dayDriveAverageSpeed) || 0, trips: Number(v.tripSize) || 0,
+        oilKm: Number(v.dayPureOilMileage) || 0 };   // 烧油行驶的里程(纯电车型恒为 0)
     }
     return { ok: true, days };
   }

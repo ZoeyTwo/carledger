@@ -386,8 +386,13 @@ public class MainActivity extends Activity {
             }
             String title = alipay ? "车辆账本-支付宝收款码" : "车辆账本-微信收款码";
             if (Build.VERSION.SDK_INT >= 29) {
+                // 同一张收款码只保留一份: 重复保存时先删掉上一次保存的, 免得相册里越存越多
+                String file = title + ".jpg";
+                ctx.getContentResolver().delete(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        MediaStore.Images.Media.DISPLAY_NAME + "=? AND " + MediaStore.Images.Media.RELATIVE_PATH + "=?",
+                        new String[] { file, "Pictures/车辆账本/" });
                 ContentValues v = new ContentValues();
-                v.put(MediaStore.Images.Media.DISPLAY_NAME, title + ".jpg");
+                v.put(MediaStore.Images.Media.DISPLAY_NAME, file);
                 v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
                 v.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/车辆账本");
                 v.put(MediaStore.Images.Media.IS_PENDING, 1);

@@ -60,7 +60,7 @@
     // 电池容量(kWh): 深蓝云端不提供。App 会用充电记录自动测算(capacityMeasured); 用户也可以在设置里填写(capacityManual),
     // 填写的值优先。两者都没有时不使用任何估计值。用于把电量百分比换算成度数。
     // 测算之前用标称容量 31.7 kWh(S07 增程), 之后用测算值; 用户不需要也不能手填
-    settings: { capacityManual: 0, capacityMeasured: 0, measuredN: 0, tariff: Ledger.DEFAULT_TARIFF },
+    settings: { capacityManual: 0, capacityMeasured: 0, measuredN: 0, tariff: Ledger.DEFAULT_TARIFF, oilPrice: 0 },
     timer: null, active: 'home',
     // 登录面板的来源: 'me' = 从"我的"页的登录按钮打开(登录成功后回到"我的"页), 其余为空
     loginFrom: '',
@@ -200,7 +200,7 @@
     S.token = Store.getToken();
     S.carId = localStorage.getItem('dl:carId') || '';
     try {
-      S.settings = { capacityManual: 0, capacityMeasured: 0, measuredN: 0, tariff: Ledger.DEFAULT_TARIFF, ...JSON.parse(localStorage.getItem('dl:settings') || '{}') };
+      S.settings = { capacityManual: 0, capacityMeasured: 0, measuredN: 0, tariff: Ledger.DEFAULT_TARIFF, oilPrice: 0, ...JSON.parse(localStorage.getItem('dl:settings') || '{}') };
       // 旧版本把容量存在 capacity 字段里(当时区分不了是填的还是测算的), 那个值不沿用
       delete S.settings.capacity;
     } catch (e) { /* 用默认值 */ }
@@ -805,6 +805,20 @@
     }
     $('btnTariffAdd').addEventListener('click', () => addTariffRow(0, 24, 0.58));
     $('btnTariffSave').addEventListener('click', saveTariff);
+    // 油价: 云端不提供, 由用户按实际加油的单价填写; 填了才算油费
+    $('btnOilSave').addEventListener('click', () => {
+      const v = parseFloat($('fOil').value);
+      if (!(v >= 0.01 && v <= 30)) { $('fOilErr').textContent = '请填写 0.01–30 之间的油价（元 / 升）'; return; }
+      saveOilPrice(v);
+      closeSheet('mOil');
+      toast(`油价已设为 ${fmt(v, 2)} 元 / 升`);
+    });
+    $('btnOilClear').addEventListener('click', () => { saveOilPrice(0); closeSheet('mOil'); toast('已停止计算油费'); });
+    function saveOilPrice(v) {
+      S.settings.oilPrice = +v.toFixed(2);
+      localStorage.setItem('dl:settings', JSON.stringify(S.settings));
+      if (S.active === 'trips') renderTrips();
+    }
 
     // 弹层: 点遮罩或关闭按钮收起
     document.querySelectorAll('.mask').forEach(m => {
@@ -857,6 +871,7 @@
     license: 'https://github.com/ZoeyTwo/carledger/blob/main/LICENSE',
     // 每个版本一段: [版本号, 日期, 更新内容]。最新一个版本显示在"关于"页面
     log: [
+      ['2.5', '2026-12-31', ['行程页新增行驶费用(估算): 每趟行程显示费用, 所选月份有电费、油费合计和每公里均价', '油费按你填写的油价计算; 纯电车型只显示电费, 不会看到油价设置', '修复提示条不显示的问题(保存到相册等操作完成后的提示)', '保存到相册: 同一张收款码只保留一份, 不再产生副本']],
       ['2.4', '2026-12-31', ['切换页面和打开、关闭面板时更顺滑, 修掉了进入页面时闪一下的问题', '关于页面新增赞助入口(支付宝 / 微信), 完全自愿; 收款码可以保存到相册']],
       ['2.3', '2026-12-31', ['返回键和返回手势改为逐级返回: 先关面板, 再回车况页, 最后才退出']],
       ['2.2', '2026-12-31', ['新增"我的"页: 登录、账号与车辆、主题和关于都在这里', '未登录也能进入 App 预览各个页面、更换主题', '登录面板可以随时关闭']],
@@ -1122,7 +1137,7 @@
       Object.keys(localStorage).filter(k => k.startsWith('dl:')).forEach(k => localStorage.removeItem(k));
       Store.clearSession();
       S.token = ''; S.carId = ''; S.car = null;
-      S.settings = { capacityManual: 0, capacityMeasured: 0, measuredN: 0, tariff: Ledger.DEFAULT_TARIFF };
+      S.settings = { capacityManual: 0, capacityMeasured: 0, measuredN: 0, tariff: Ledger.DEFAULT_TARIFF, oilPrice: 0 };
       stopTimer();
       $('hTitle').textContent = '车辆账本'; $('hSub').textContent = '未绑定车辆';
       renderAccount(); resetPages();
@@ -1371,6 +1386,16 @@
   }
 
   // 行程页: 跟随所选期间(某月或某年)。按月 = 汇总 + 每日里程图 + 这个月的行程; 按年 = 汇总 + 每月里程图, 点柱子后可进入某个月
+  // 一趟行程的费用(估算): "约 ¥1.90", 烧过油的拆成电费和油费两项。算不出来(没有云端明细)时返回空
+  function costRow(c) {
+    if (!c) return '';
+    const parts = [];
+    if (c.elec != null) parts.push(c.lit > 0 ? `电 ¥${fmt(c.elec, 2)}` : `约 ¥${fmt(c.elec, 2)}`);
+    if (c.oil != null) parts.push(`油 ¥${fmt(c.oil, 2)}`);
+    else if (c.lit > 0) parts.push(`油 ${fmt(c.lit, 2)} 升`);
+    return parts.length ? `<div class="cost">${parts.join(' · ')}</div>` : '';
+  }
+
   function renderTrips() {
     const p = period.trips, year = p.unit === 'year';
     const cloud = loadCloud('trips', []);
@@ -1409,6 +1434,46 @@
     setStat('tTime', rg.hours > 0 ? span(rg.hours * 3600) : '--');
     // 行程明细还在同步时, 条数显示不出准确值; 同步结束后按已有的明细显示
     setStat('tCount', rg.missing && syncing ? '--' : fmt(rg.n));
+
+    // ---- 行驶费用(估算): 每趟按当天的记录算(油里程要按天拆分), 再累加 ----
+    // 只有云端行程明细带电耗和油耗; 只用本机采样时算不出费用
+    const costable = useCloud && !year;
+    const days = loadCloud('days', {});
+    const costOf = {};
+    let elecSum = 0, oilSum = 0, litSum = 0, oilTrips = 0, costN = 0;
+    if (costable) for (const g of groupByDay(list)) {
+      const r = Ledger.tripCosts(g.list, days[g.list[0].d] || null, S.settings.tariff, S.settings.oilPrice);
+      g.list.forEach((t, i) => { costOf[t.start] = r[i]; costN++; });
+      for (const c of r) {
+        if (c.elec != null) elecSum += c.elec;
+        if (c.lit > 0) { oilTrips++; litSum += c.lit; }
+        if (c.oil != null) oilSum += c.oil;
+      }
+    }
+    // 这段时间的行程里出现过油耗, 才显示油费和油价设置(纯电车型的油耗恒为 0, 所以不会看到)
+    const hasOil = oilTrips > 0;
+    const price = S.settings.oilPrice;
+    const costCard = $('tCostCard');
+    costCard.hidden = !costable;
+    $('tCostTitle').hidden = !costable;
+    if (costable) {
+      // 行程明细还在同步时合计偏小, 这时只显示已同步部分的电费, 不显示合计
+      const partial = !!syncing || rg.missing > 0;
+      // 油费要等用户填了油价才算得出来
+      const oilKnown = hasOil && price > 0;
+      const km = sum(list, distOf);
+      const total = elecSum + oilSum;
+      const done = costN > 0 && !partial && (oilKnown || !hasOil);     // 合计算得出来: 有明细、同步完成、油费不缺油价
+      const row = (k, v, extra) => `<div class="kv"><span>${k}</span><b class="num">${v}${extra ? ` <small>${extra}</small>` : ''}</b></div>`;
+      costCard.innerHTML =
+        row('电费', costN ? `¥${fmt(elecSum, 2)}` : '--')
+        + (hasOil ? row('油费', oilKnown ? `¥${fmt(oilSum, 2)}` : '<button type="button" class="linklike" id="btnEditOil">填写油价</button>', `约 ${fmt(litSum, 1)} 升`) : '')
+        + row('合计', done ? `¥${fmt(total, 2)}` : '--', done && km > 0 ? `${fmt(total / km, 2)} 元/km` : partial ? '明细同步中' : '');
+      if (hasOil && oilKnown) costCard.insertAdjacentHTML('beforeend', '<button type="button" class="linklike" id="btnEditOil">修改油价</button>');
+      const b = $('btnEditOil');
+      if (b) b.addEventListener('click', () => { $('fOil').value = price > 0 ? price : ''; $('fOilErr').textContent = ''; openSheet('mOil'); });
+      $('tCostNote').textContent = oilKnown ? `油价 ${fmt(price, 2)} 元 / 升` : '估算';
+    }
 
     // ---- 图表: 按月看每天的里程, 按年看每个月的里程 ----
     // 没有云端每日汇总的日子(或只用本机采样时), 里程用当天的行程明细相加
@@ -1460,7 +1525,7 @@
       ${g.list.map(t => `
         <div class="ev"><div class="time">${hm(t.start)}<i>→</i>${hm(t.end)}</div>
           <div class="meta">${span(t.end - t.start, true)}${useCloud ? `<span>均速 <b>${fmt(t.speed, 0)}</b> km/h</span><span>能耗 <b>${fmt(t.kwh100, 1)}</b> kWh/100km</span>` : ''}</div>
-          <div class="val"><b>${fmt(distOf(t), 1)}</b><small>km</small></div></div>`).join('')}</div>`).join('') + openRow;
+          <div class="val"><b>${fmt(distOf(t), 1)}</b><small>km</small></div>${costRow(costOf[t.start])}</div>`).join('')}</div>`).join('') + openRow;
     if (!year && !body) {
       // 云端每日汇总里有里程, 但行程明细还没取到: 是"还在同步", 不是"没有行驶"
       const waiting = (rg.km > 0 && !list.length && !!syncing) || busy || !known;

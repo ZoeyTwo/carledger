@@ -41,6 +41,17 @@ header.top {
   padding:6px 14px; border-radius:6px; background:var(--toast-bg); color:var(--toast-txt); font-size:12.5px; box-shadow:0 6px 20px rgba(0,0,0,.25); }  /* taste-skill-ignore: 提示条是真正的浮层 */
 #refreshing.show { display:block; }
 
+/* ---------- 提示条 ----------
+   脚本用 toast(msg) 显示一句话。层级要高于弹层(40): 有些提示是在面板打开时给出的, 例如"已保存到相册" */
+/* 操作结果提示("已保存到相册"等)。放在屏幕偏下的位置: 触发提示的按钮大多在屏幕下半部分,
+   提示出现在视线附近才不会被错过; 不贴着底栏和手势条。层级高于面板(40), 全屏面板打开时也盖在上面 */
+#toast { position:fixed; left:50%; bottom:calc(var(--nb) + 22vh); transform:translateX(-50%) translateY(10px); z-index:45;
+  max-width:calc(100% - 48px); padding:11px 20px; border-radius:10px; background:var(--toast-bg); color:var(--toast-txt);
+  font-size:15px; font-weight:500; line-height:1.5; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  box-shadow:0 6px 24px rgba(0,0,0,.3); /* taste-skill-ignore: 提示条是浮在页面上的浮层 */
+  opacity:0; pointer-events:none; transition:opacity var(--move) ease, transform var(--move) ease; }
+#toast.show { opacity:1; transform:translateX(-50%); }
+
 /* ---------- 页面 ---------- */
 main { position:relative; padding:0 16px calc(var(--nav-h) + var(--nb) + 24px); }   /* 旧页面淡出时以它定位 */
 /* 切页: 旧页面和新页面交叉淡入淡出。新页面从 0.6 开始(不是全透明), 中间不会露出背景色, 所以不闪;
@@ -141,7 +152,11 @@ main { position:relative; padding:0 16px calc(var(--nav-h) + var(--nb) + 24px); 
 .ev .val { flex:none; min-width:74px; text-align:right; font-variant-numeric:tabular-nums; }
 .ev .val b { font-size:16px; font-weight:600; }
 .ev .val small { font-size:12px; color:var(--muted); margin-left:2px; }
-.ev .val em { display:block; font-style:normal; font-size:12px; color:var(--muted); }
+/* 一趟行程的费用(估算), 在里程下面一行 */
+.ev .cost { flex-basis:100%; order:10; margin:-5px 0 1px; font-size:12px; line-height:1.5; color:var(--muted); font-variant-numeric:tabular-nums; }
+/* 费用卡片里"填写油价 / 修改油价"的入口: 看起来像链接, 点击区域不小于 44px */
+.kv .linklike { width:auto; min-height:44px; margin:-12px 0; padding:0 2px; font-size:14px; font-weight:500; color:var(--green); text-decoration:none; }
+.kv small { font-size:12px; font-weight:400; color:var(--muted); margin-left:4px; }
 .tag { display:inline-block; font-size:12px; padding:0 8px; border-radius:999px; background:var(--chip-bg); color:var(--muted); margin-right:8px; }
 /* 没有记录 / 还在同步: 保留在卡片里, 一句话, 不加插图 */
 .empty { border-radius:var(--r); text-align:center; color:var(--muted); font-size:13px; padding:18px 12px; line-height:1.7; margin-top:8px; box-shadow:var(--shadow); /* taste-skill-ignore: 石面石板/玻璃/金属面板的材质; 账页、仪表、凭条里 --shadow 为 none */ }
@@ -334,7 +349,7 @@ html.guest-mode .guest { display:block; }
 .captcha-img img { width:86px; height:22px; display:block; }
 .sms-btn { flex:none; width:auto; margin:0; padding:0 16px; min-height:var(--tap); font-size:13.5px; }
 .linklike { width:100%; min-height:40px; margin-top:10px; font-size:13px; color:var(--muted); text-decoration:underline; text-underline-offset:3px; }
-.box[hidden], #acctBox[hidden], #meIn[hidden] { display:none; }
+.box[hidden], #acctBox[hidden], #meIn[hidden], #tCostTitle[hidden], #tCostCard[hidden] { display:none; }
 
 /* ---------- 电价编辑行 ---------- */
 .trow { display:flex; align-items:center; gap:8px; margin:10px 0; color:var(--muted); font-size:13px; }

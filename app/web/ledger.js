@@ -145,6 +145,34 @@ const Ledger = (() => {
   // 一次充电的电费: 按充电起止时间跨越的时段分别计价(电量按时长比例分摊)
   const chargeCost = (startTs, endTs, kwh, tariff) => tariffCost(startTs, endTs, kwh, tariff || DEFAULT_TARIFF);
 
+  // ---- 行驶费用(估算) ----
+  // 深蓝云端每趟行程带"百公里电耗"和"百公里油耗", 但不带用了多少度电、多少升油, 所以费用只能估算。
+  // 油耗只在增程(或混动)车型烧过油时才有值, 纯电车型恒为 0: 算不算油费只看数据, 不看车型。
+  //   电: 行驶用电 = 纯电里程 × 百公里电耗 ÷ 100, 电费按行驶时段的电价计(与充电页同一套分时电价)。
+  //       按纯电里程而不是总里程: 增程车烧油的那段路, 电由发动机带动发出, 不是充电充来的, 不该再算一遍电费。
+  //   油: 用油量 = 烧油里程 × 百公里油耗 ÷ 100。逐趟数据只有百公里油耗、没有烧油里程(它只在每日汇总里),
+  //       所以把当天烧油里程按里程比例分摊给当天有油耗的各趟。
+  // oilPrice 没填(为 0)时不算油费, 这时 oil 为 null。纯电行程(油耗为 0)的 oil 恒为 null。
+  // 返回与 trips 等长的数组, 每项 {kwh, elec, oilKm, lit, oil}, 金额单位为元
+  function tripCosts(trips, day, tariff, oilPrice) {
+    const tot = (list, f) => list.reduce((a, t) => a + (f(t) || 0), 0);
+    const fired = trips.filter(t => (t.oil100 || 0) > 0);
+    // 当天的烧油里程: 以每日汇总为准; 没有汇总(只用本机采样)时, 按有油耗的那些趟的里程全算烧油
+    let dayOil = fired.length ? tot(fired, t => t.km) : 0;
+    if (fired.length && day && isFinite(day.oilKm)) dayOil = Math.max(0, Math.min(day.oilKm, dayOil));
+    const firedKm = tot(fired, t => t.km);
+    return trips.map(t => {
+      const km = isFinite(t.km) && t.km > 0 ? t.km : 0;
+      const oilKm = fired.includes(t) && firedKm > 0 ? dayOil * km / firedKm : 0;
+      const elecKm = Math.max(0, km - oilKm);
+      const kwh = elecKm * (t.kwh100 || 0) / 100;
+      const elec = tariffCost(t.start, t.end, kwh, tariff || DEFAULT_TARIFF);
+      const lit = oilKm * (t.oil100 || 0) / 100;
+      const oil = oilPrice > 0 && lit > 0 ? +(lit * oilPrice).toFixed(2) : null;
+      return { kwh, elec, oilKm, lit, oil };
+    });
+  }
+
   // ---- 电池容量测算 ----
   // 深蓝云端不提供电池容量(车辆信息、车况、充电报告里都没有这个字段)。
   // 做法: 用一次充电"充进去多少度电"(云端充电报告有准确值) ÷ "这次充电前后电量百分比涨了多少"(本机采样) = 实际可用容量。
@@ -182,5 +210,5 @@ const Ledger = (() => {
     return { kwh: +mid.toFixed(1), n: agree.length };
   }
 
-  return { splitTrips, detectCharges, haversine, chargeCost, capacityFrom, measureCapacity, DEFAULT_TARIFF };
+  return { splitTrips, detectCharges, haversine, chargeCost, tripCosts, capacityFrom, measureCapacity, DEFAULT_TARIFF };
 })();
