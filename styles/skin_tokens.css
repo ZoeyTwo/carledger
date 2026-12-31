@@ -16,6 +16,8 @@
   --sb:env(safe-area-inset-top,0px); --nb:env(safe-area-inset-bottom,0px);
   --nav-h:56px; --tap:44px;
   --move:.2s; --ease:cubic-bezier(.2,.7,.2,1);
+  --tab-in:.22s; --tab-out:.14s;   /* 切页: 新页面淡入 / 旧页面淡出 */
+  --sheet-in:.26s; --sheet-out:.18s;   /* 面板: 滑入 / 滑出 */
   /* 脚本直接引用的变量名 */
   --amber:var(--warn); --red:var(--neg); --bar-sel:var(--green); --green-soft:var(--active); --red-soft:var(--neg-bg);
 }

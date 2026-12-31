@@ -85,8 +85,32 @@
     // 全部弹层都关了: 回到打开弹层之前的位置
     if (restore !== null && !open) window.scrollTo(0, restore);
   };
-  const openSheet = id => { $(id).classList.add('show'); syncPageLock(); };
-  const closeSheet = id => { $(id).classList.remove('show'); syncPageLock(); };
+  // 关闭面板: 先加 closing 播退出动画(面板滑下去、遮罩淡出), 播完才拿掉 show。期间页面仍然锁着, 免得面板还在时页面先跳回原位
+  const closing = new Set(), closeSeq = {};
+  const openSheet = id => {
+    closeSeq[id] = (closeSeq[id] || 0) + 1;   // 作废上一次关闭: 关到一半又打开时, 那一轮的收尾不能再把面板关掉
+    const m = $(id);
+    m.classList.remove('closing'); closing.delete(id);
+    m.classList.add('show'); syncPageLock();
+  };
+  const closeSheet = id => {
+    const m = $(id);
+    if (!m.classList.contains('show') || closing.has(id)) return;
+    closing.add(id); m.classList.add('closing');
+    const seq = closeSeq[id] = (closeSeq[id] || 0) + 1;
+    const done = () => {
+      if (closeSeq[id] !== seq) return;   // 这期间又打开过: 这一轮关闭作废
+      m.classList.remove('show', 'closing'); closing.delete(id); syncPageLock();
+    };
+    // 只认遮罩自己的动画, 面板和里面元素的动画不算
+    m.addEventListener('animationend', function f(e) {
+      if (e.target !== m) return;
+      m.removeEventListener('animationend', f); done();
+    });
+    // 系统开了"减少动效"时没有动画, 面板立刻退场(不留一段点不动的空档); 页面在后台收不到动画事件时也靠它收尾
+    const noAnim = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(done, noAnim ? 0 : 400);
+  };
   // overflow:hidden 挡不住程序发起的滚动(例如浏览器让输入框进入可见范围): 锁住期间页面一旦离开原位就拉回来
   window.addEventListener('scroll', () => { if (pageLockY !== null && window.scrollY !== pageLockY) window.scrollTo(0, pageLockY); }, { passive: true });
   // ---------- 键盘避让 ----------
@@ -699,14 +723,26 @@
       `<button data-tab="${k}" aria-label="${L[k]}"><svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg><span>${L[k]}</span></button>`).join('');
   }
 
+  let tabTimer = 0;
   function switchTab(k) {
     S.active = k;
     document.querySelectorAll('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === k));
-    document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'pg-' + k));
+    // 先把新页面的内容画好再显示, 免得先出现一帧空的再被填上
     if (k === 'trips' || k === 'charge') { renderLedger(); ensureHistory(k); autoSync(); }
     if (k === 'batt') { renderBatt(S.lastRaw); renderHealth(); }
     if (k === 'data') renderData();
     if (k === 'me') renderAccount();
+    const pages = document.querySelectorAll('.page');
+    const prev = [...pages].find(p => p.classList.contains('active'));
+    const next = $('pg-' + k);
+    clearTimeout(tabTimer);
+    pages.forEach(p => p.classList.remove('leaving'));
+    pages.forEach(p => p.classList.toggle('active', p.id === 'pg-' + k));
+    // 旧页面叠在新页面上面淡出(样式里的 .leaving), 淡完再撤掉。两张都在, 中间不会露出背景色
+    if (prev && prev !== next) {
+      prev.classList.add('leaving');
+      tabTimer = setTimeout(() => prev.classList.remove('leaving'), 260);
+    }
     // "我的"页只显示登录入口, 不自动弹出登录面板: 没登录的人可以先看看页面、挑主题
   }
 
@@ -788,7 +824,8 @@
   //   2. 不在车况页: 回到车况页
   //   3. 已在车况页: 交给系统(退到后台)
   window.__back = () => {
-    const open = document.querySelectorAll('.mask.show');
+    // 正在播放关闭动画的面板不算打开着: 这时再按返回应当继续退到上一层, 而不是停在一个看不见的面板上
+    const open = [...document.querySelectorAll('.mask.show')].filter(m => !m.classList.contains('closing'));
     if (open.length) {
       const m = open[open.length - 1];
       if (m.id === 'mConfirm') { const r = S.confirmRes; S.confirmRes = null; if (r) r(false); }
@@ -820,6 +857,7 @@
     license: 'https://github.com/ZoeyTwo/carledger/blob/main/LICENSE',
     // 每个版本一段: [版本号, 日期, 更新内容]。最新一个版本显示在"关于"页面
     log: [
+      ['2.4', '2026-12-31', ['切换页面和打开、关闭面板时更顺滑, 修掉了进入页面时闪一下的问题', '关于页面新增赞助入口(支付宝 / 微信), 完全自愿; 收款码可以保存到相册']],
       ['2.3', '2026-12-31', ['返回键和返回手势改为逐级返回: 先关面板, 再回车况页, 最后才退出']],
       ['2.2', '2026-12-31', ['新增"我的"页: 登录、账号与车辆、主题和关于都在这里', '未登录也能进入 App 预览各个页面、更换主题', '登录面板可以随时关闭']],
       ['2.1', '2026-12-31', ['新增"关于"页面', '新增六套主题：账页、石面、仪表、凭条、玻璃、金属', '修复未登录时登录面板后面的页面能被拖动的问题', '修复新系统上输入法弹出后登录面板被顶到状态栏底下的问题']],
@@ -836,6 +874,49 @@
     $('btnAbout').addEventListener('click', () => openSheet('mAbout'));
     $('btnAbout').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSheet('mAbout'); } });
     $('btnAboutStar').addEventListener('click', () => native('openUrl', ABOUT.repo));
+    // 赞助: 点关于面板里的收款码, 全屏显示同一张图(方便用另一台手机扫, 或长按识别)
+    const DONATE = {
+      alipay: { img: 'donate_alipay.jpg', name: '支付宝', hint: '保存后，用支付宝的「扫一扫」打开相册里的这张图。' },
+      wechat: { img: 'donate_wechat.jpg', name: '微信', hint: '保存后，在微信的「扫一扫」里打开相册，选中这张图。' },
+    };
+    // 收款码是在支付宝 / 微信之外显示的, 长按识别做不了: 所以做成"保存到相册", 再去对应的 App 里打开
+    const donateWhich = () => (Object.keys(DONATE).find(k => DONATE[k].img === $('donateImg').getAttribute('src')) || '');
+    // 原生层返回: 1 成功; 0 失败; -2 用户没给存储权限(Android 8.0 - 9);
+    // -1 表示系统正在弹授权框, 结果等用户操作后由原生层调用 __saveResult 送回来
+    const saveResult = r => {
+      if (r === 1) toast('已保存到相册');
+      else if (r === -2) toast('没有存储权限，图片没有保存');
+      else if (r !== -1) toast('没能保存，请重试');
+    };
+    const saveDonate = () => {
+      const k = donateWhich();
+      if (!k) return;
+      const r = native('saveDonate', k);
+      if (typeof r !== 'number') { toast('这个版本不支持保存，请更新 App'); return; }
+      saveResult(r);
+    };
+    window.__saveResult = saveResult;
+    $('btnSaveDonate').addEventListener('click', saveDonate);
+    // 长按图片也保存: 按住 500ms 内松手或移开手指(超过 10px)就不算长按
+    let pressTimer = 0, pressX = 0, pressY = 0;
+    const pressOff = () => { clearTimeout(pressTimer); pressTimer = 0; };
+    const img = $('donateImg');
+    img.addEventListener('touchstart', e => {
+      pressOff();
+      pressX = e.touches[0].clientX; pressY = e.touches[0].clientY;
+      pressTimer = setTimeout(() => { pressTimer = 0; saveDonate(); }, 500);
+    }, { passive: true });
+    img.addEventListener('touchmove', e => {
+      if (pressTimer && (Math.abs(e.touches[0].clientX - pressX) > 10 || Math.abs(e.touches[0].clientY - pressY) > 10)) pressOff();
+    }, { passive: true });
+    img.addEventListener('touchend', pressOff); img.addEventListener('touchcancel', pressOff);
+    img.addEventListener('contextmenu', e => e.preventDefault());
+    $('mAbout').querySelectorAll('[data-donate]').forEach(b => b.addEventListener('click', () => {
+      const d = DONATE[b.dataset.donate]; if (!d) return;
+      $('donateImg').src = d.img; $('donateImg').alt = d.name + '收款码';
+      $('donateTitle').textContent = d.name + '赞助'; $('donateHint').textContent = d.hint;
+      openSheet('mDonate');
+    }));
     $('mAbout').querySelectorAll('[data-about]').forEach(el => {
       const go = () => {
         const k = el.dataset.about;

@@ -45,7 +45,8 @@ VER=$(grep -o 'android:versionName="[^"]*"' AndroidManifest.xml | cut -d'"' -f2)
 
 # 页面文件在 app/web/, 打包时复制到 assets/(APK 里的页面通过 assets 加载)
 rm -rf assets && mkdir -p assets
-cp web/index.html web/app.js web/deepal.js web/store.js web/ledger.js assets/
+cp web/index.html web/app.js web/deepal.js web/store.js web/ledger.js assets/# 收款码(关于页面里显示)
+cp web/donate_alipay.jpg web/donate_wechat.jpg assets/
 
 rm -rf build && mkdir -p build/gen build/classes build/dex dist
 

@@ -46,6 +46,18 @@
 - **数据以深蓝云端为准**。车辆处于休眠状态时，云端显示的是休眠前最后一次上报的数据，App 会标注出来。
 - 项目的登录加密、接口调用方式是通过分析官方 App 得出的，**深蓝随时可能调整接口**，届时 App 可能无法登录或读取数据，需要跟进修改。
 
+## 赞助
+
+车辆账本免费、开源，也没有广告。如果它对你有帮助，可以请作者喝杯咖啡；不赞助完全不影响使用。
+
+<p>
+  <img src="docs/donate_alipay.jpg" alt="支付宝收款码" width="220">
+  &nbsp;&nbsp;
+  <img src="docs/donate_wechat.jpg" alt="微信收款码" width="220">
+</p>
+
+App 里也有：在"我的"页打开"关于"，拉到最下面，点收款码可以放大，并保存到相册（也可以长按图片保存）。
+
 ## 从源码构建
 
 构建不依赖 Gradle，只需要三样东西：
@@ -91,7 +103,7 @@ bash app/build.sh
 
 ```
 app/
-  web/        页面: index.html、app.js、deepal.js(云端接口)、ledger.js(计算)、store.js(本机存储)
+  web/        页面: index.html、app.js、deepal.js(云端接口)、ledger.js(计算)、store.js(本机存储)、两张收款码
   src/        原生层 MainActivity.java: WebView 外壳、加密登录、凭证存储、代发云端请求
   res/        图标与资源
   build.sh    构建脚本
@@ -119,6 +131,7 @@ tools/        build_style.py: 合并样式并做检查
 ## 隐私与安全
 
 - 网络权限只用于连接深蓝云端。登录凭证经 Android Keystore 中的密钥加密后保存在应用私有目录。
+- 没有存储权限。Android 10 及以上保存收款码到相册不需要权限；Android 8.0 和 9 只在你点"保存到相册"时才会申请，拒绝只是保存不了，不影响其他功能。
 - 加密密钥由系统的 Keystore 保管；设备支持时由安全硬件保护，这一点由设备决定，App 不作要求。
 - 应用不把凭证写入日志，日志里只有接口名和响应长度。
 - 应用禁用备份，凭证不会进入系统备份。

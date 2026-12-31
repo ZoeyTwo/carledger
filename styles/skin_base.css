@@ -42,10 +42,18 @@ header.top {
 #refreshing.show { display:block; }
 
 /* ---------- 页面 ---------- */
-main { padding:0 16px calc(var(--nav-h) + var(--nb) + 24px); }
+main { position:relative; padding:0 16px calc(var(--nav-h) + var(--nb) + 24px); }   /* 旧页面淡出时以它定位 */
+/* 切页: 旧页面和新页面交叉淡入淡出。新页面从 0.6 开始(不是全透明), 中间不会露出背景色, 所以不闪;
+   旧页面叠在上面淡出, 新页面在下面淡入。两张都不平移, 看起来是原地换内容, 不是推着一层进来 */
 .page { display:none; }
-.page.active { display:block; animation:page-in var(--move) var(--ease) both; }
-@keyframes page-in { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+.page.active, .page.leaving { display:block; }
+.page.active { animation:page-in var(--tab-in) var(--ease) both; }
+.page.leaving { position:absolute; left:16px; right:16px; top:0; pointer-events:none; animation:page-out var(--tab-out) var(--ease) both; }   /* 旧页面 */
+@keyframes page-in { from { opacity:.6; } to { opacity:1; } }
+@keyframes page-out { from { opacity:1; } to { opacity:0; } }
+/* 系统开了"减少动效"时不做交叉过渡: 旧页面直接隐藏(上面那条全局规则只关掉了动画, 元素本身还在) */
+@media (prefers-reduced-motion:reduce) { .page.leaving { display:none; } }
+
 .sec-title { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:24px 2px 10px; font-size:14px; font-weight:600; }
 .sec-title small { font-size:12px; font-weight:400; color:var(--muted); white-space:nowrap; }
 .sec-title.hide { display:none; }
@@ -211,14 +219,21 @@ nav.tabbar button:active { transform:scale(.94); }
 nav.tabbar button.on { color:var(--txt); background:var(--active); font-weight:600; }
 
 /* ---------- 弹层 / 表单 ---------- */
-.mask { position:fixed; left:0; right:0; top:0; bottom:var(--kb, 0px); z-index:40; background:var(--mask); display:none; align-items:flex-end; justify-content:center; transition:bottom .12s ease; }
-.mask.show { touch-action:none; }   /* 打开期间手势只交给面板, 不传给后面的页面 */
+/* 弹层: 打开时遮罩淡入、面板从下方滑上来; 关闭时反过来, 播完退出动画面板才真正消失(脚本加 .closing 类) */
+.mask { position:fixed; left:0; right:0; top:0; bottom:var(--kb, 0px); z-index:40; background:var(--mask); display:none; align-items:flex-end; justify-content:center;
+  transition:bottom .12s ease; }
+.mask.show, .mask.closing { touch-action:none; display:flex; animation:mask-in var(--move) ease both; }   /* 打开期间手势只交给面板 */
+.mask.closing { animation:mask-out var(--sheet-out) ease both; pointer-events:none; }
 html.sheet-open { overflow:hidden; }   /* 有弹层打开时页面从根上不能滚动 */
-.mask.show { display:flex; }
+@keyframes mask-in { from { opacity:0; } to { opacity:1; } }
+@keyframes mask-out { from { opacity:1; } to { opacity:0; } }
 .sheet { overscroll-behavior:contain; }
 .sheet { width:100%; max-width:520px; max-height:calc(100vh - var(--kb, 0px) - 28px); overflow:auto; background:var(--sheet-bg); color:var(--txt);
-  border-radius:var(--sheet-r) var(--sheet-r) 0 0; padding:0 20px calc(var(--nb) + 22px); animation:up .22s var(--ease); }
-@keyframes up { from { transform:translateY(28px); opacity:0; } to { transform:none; opacity:1; } }
+  border-radius:var(--sheet-r) var(--sheet-r) 0 0; padding:0 20px calc(var(--nb) + 22px); }
+.mask.show .sheet { animation:up var(--sheet-in) var(--ease) both; }
+.mask.closing .sheet { animation:down var(--sheet-out) ease-in both; }   /* taste-skill-ignore: 面板离场是加速滑出, 有意用 ease-in */
+@keyframes up { from { transform:translateY(100%); } to { transform:none; } }
+@keyframes down { from { transform:none; } to { transform:translateY(100%); } }
 .sheet-head { position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between; margin:0 -20px 6px; padding:14px 20px 8px;
   background:var(--sheet-bg); }
 .sheet-head .iconbtn { background:transparent; border-color:transparent; }
@@ -275,6 +290,22 @@ html.guest-mode .guest { display:block; }
 .about-link small { display:block; font-size:12px; color:var(--muted); line-height:1.5; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .about-note { padding:14px 0; font-size:13px; line-height:1.75; color:var(--muted); }
 .about-copy { padding:22px 0 6px; text-align:center; font-size:12px; color:var(--muted); }
+
+/* ---------- 赞助: 关于面板里的两张收款码, 点开全屏 ---------- */
+.donate-note { padding:14px 0 6px; }
+.donate-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:6px 0 14px; }
+.donate-item { display:flex; flex-direction:column; align-items:center; gap:6px; min-height:0; padding:8px; border-radius:var(--r-in);
+  background:var(--chip-bg); border:1px solid var(--line); transition:transform .12s ease, opacity .12s ease; }
+.donate-item:active { transform:scale(.97); opacity:.85; }
+/* 两张图比例不同(支付宝 2:3, 微信约 3:4), 用统一的固定高度让两格对齐, 图在白底上留边 */
+.donate-item img { display:block; width:100%; height:150px; object-fit:contain; border-radius:6px; background:#fff; border:1px solid var(--line); }
+.donate-item span { font-size:12.5px; color:var(--muted); }
+.donate-full-body { display:flex; justify-content:center; padding:4px 0 12px; }
+.donate-full-body img { display:block; width:100%; max-width:340px; height:auto; border-radius:var(--r-in); background:#fff; border:1px solid var(--line); }
+#btnSaveDonate { display:flex; align-items:center; justify-content:center; width:100%; margin:0 0 6px; }
+.donate-hint { text-align:center; -webkit-user-select:none; user-select:none; }
+/* 收款码图片: 长按交给 App 保存到相册, 所以关掉 WebView 自带的长按菜单和选中效果 */
+#donateImg, .donate-item img { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
 .field { margin:14px 0; }
 .field label { display:block; font-size:13px; font-weight:500; color:var(--txt); margin-bottom:7px; }
 .field input {

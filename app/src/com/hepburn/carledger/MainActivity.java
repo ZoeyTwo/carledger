@@ -2,12 +2,19 @@ package com.hepburn.carledger;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.Manifest;
+import android.content.ContentValues;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.content.SharedPreferences;
@@ -28,6 +35,8 @@ import android.widget.FrameLayout;
 
 import java.io.ByteArrayOutputStream;
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -57,7 +66,17 @@ public class MainActivity extends Activity {
     private static final String START = ASSET_PREFIX + "index.html";
 
     private WebView web;
+    private TokenBridge bridge;
     private boolean insetsPassed;
+    // 保存收款码时如果系统要求存储权限(Android 8.0 - 9), 记下要保存的是哪一张, 用户授权后接着保存
+    // 保存收款码时如果系统要求存储权限(Android 8.0 - 9), 记下要保存的是哪一张, 用户授权后接着保存
+    private static final int REQ_SAVE = 7103;
+    private String pendingSave;
+
+    private void requestSavePermission(String which) {
+        pendingSave = which;
+        requestPermissions(new String[] { Manifest.permission.WRITE_EXTERNAL_STORAGE }, REQ_SAVE);
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -82,7 +101,8 @@ public class MainActivity extends Activity {
         }
         web.setWebChromeClient(new WebChromeClient());
         web.setBackgroundColor(launchBg);
-        web.addJavascriptInterface(new TokenBridge(this, this::setLightBars), "Android");
+        bridge = new TokenBridge(this, this::setLightBars, this::requestSavePermission);
+        web.addJavascriptInterface(bridge, "Android");
         NativeHttp.appCtx = getApplicationContext();
         web.addJavascriptInterface(new NativeHttp(), "NativeHttp");
 
@@ -119,7 +139,10 @@ public class MainActivity extends Activity {
                                 Map<String, String> h = new HashMap<>();
                                 h.put("Cache-Control", "no-cache");
                                 h.put("Access-Control-Allow-Origin", "*");
-                                return new WebResourceResponse(mime, "utf-8", 200, "OK", h, in);
+                                // 图片是二进制, 不能声明成 utf-8(否则 WebView 会按文本解码, 图片显示不出来); 类型也直接写明, 不依赖系统表
+                                boolean image = "jpg".equals(ext) || "jpeg".equals(ext) || "png".equals(ext) || "webp".equals(ext);
+                                if (image) mime = "jpg".equals(ext) || "jpeg".equals(ext) ? "image/jpeg" : "webp".equals(ext) ? "image/webp" : "image/png";
+                                return new WebResourceResponse(mime, image ? null : "utf-8", 200, "OK", h, in);
                             } catch (Exception ignored) {
                                 // 文件不存在: 交给默认处理, 返回 404
                             }
@@ -279,12 +302,16 @@ public class MainActivity extends Activity {
         private static final String KEY_SKIN = "skin";
 
         private final Bars bars;
+        private final Perms perms;
 
         interface Bars { void set(boolean light); }
+        /** 需要 Android 8.0 - 9 的存储权限时, 请 Activity 去申请(申请权限必须有 Activity)。 */
+        interface Perms { void requestSave(String which); }
 
-        TokenBridge(Context ctx, Bars bars) {
+        TokenBridge(Context ctx, Bars bars, Perms perms) {
             this.ctx = ctx.getApplicationContext();
             this.bars = bars;
+            this.perms = perms;
         }
 
         /** 页面选定皮肤后调用: 原生层记下来, 下次启动时的底色与之匹配。 */
@@ -338,6 +365,67 @@ public class MainActivity extends Activity {
                 ctx.startActivity(chooser);
             } catch (Exception ignored) {
             }
+        }
+
+        /**
+         * 把收款码保存到系统相册(Pictures/车辆账本)。只认 alipay / wechat 两个名字, 图片从 APK 里读, 不接受页面传来的路径或数据。
+         * 返回给页面的结果码: 1 成功; 0 失败; -1 系统版本需要存储权限而用户没有授权(8.0 - 9)。Android 10 起写入相册不需要权限。
+         */
+        @JavascriptInterface
+        public int saveDonate(String which) {
+            boolean alipay = "alipay".equals(which);
+            if (!alipay && !"wechat".equals(which)) return 0;
+            String name = alipay ? "donate_alipay.jpg" : "donate_wechat.jpg";
+            byte[] data;
+            try (InputStream in = ctx.getAssets().open(name); ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+                byte[] buf = new byte[16384];
+                for (int n; (n = in.read(buf)) > 0; ) bos.write(buf, 0, n);
+                data = bos.toByteArray();
+            } catch (Exception e) {
+                return 0;
+            }
+            String title = alipay ? "车辆账本-支付宝收款码" : "车辆账本-微信收款码";
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.Images.Media.DISPLAY_NAME, title + ".jpg");
+                v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                v.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/车辆账本");
+                v.put(MediaStore.Images.Media.IS_PENDING, 1);
+                Uri uri = ctx.getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                if (uri == null) return 0;
+                boolean ok = false;
+                try (OutputStream out = ctx.getContentResolver().openOutputStream(uri)) {
+                    out.write(data);
+                    out.flush();
+                    ok = true;
+                } catch (Exception ignored) {
+                }
+                v.clear();
+                v.put(MediaStore.Images.Media.IS_PENDING, 0);
+                ctx.getContentResolver().update(uri, v, null, null);
+                if (!ok) ctx.getContentResolver().delete(uri, null, null);
+                return ok ? 1 : 0;
+            }
+            // Android 8.0 - 9: 写入相册需要存储权限。没授权时请 Activity 去申请, 授权后由 Activity 接着保存并把结果告诉页面
+            if (ctx.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                perms.requestSave(which);   // 由 Activity 申请权限; 授权后它会再调用一次本方法
+                return -1;
+            }
+            return writeLegacy(data, title) ? 1 : 0;
+        }
+
+        private boolean writeLegacy(byte[] data, String title) {
+            File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES);
+            File sub = new File(dir, "车辆账本");
+            if (!sub.exists() && !sub.mkdirs()) return false;
+            File f = new File(sub, title + ".jpg");
+            try (OutputStream out = new FileOutputStream(f)) {
+                out.write(data);
+            } catch (Exception e) {
+                return false;
+            }
+            ctx.sendBroadcast(new Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE, Uri.fromFile(f)));
+            return true;
         }
 
         /** 状态栏高度(css px)。Android WebView 不支持 env(safe-area-inset-top), 由页面启动时主动来取。 */
@@ -809,6 +897,23 @@ public class MainActivity extends Activity {
     @Override
     public void onConfigurationChanged(android.content.res.Configuration c) {
         super.onConfigurationChanged(c);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] result) {
+        super.onRequestPermissionsResult(code, perms, result);
+        if (code != REQ_SAVE) return;
+        String which = pendingSave;
+        pendingSave = null;
+        // 被拒绝: -2。告诉页面没保存成功, 由页面给出提示
+        if (which == null || result.length == 0 || result[0] != PackageManager.PERMISSION_GRANTED) { saveResult(-2); return; }
+        saveResult(bridge == null ? 0 : bridge.saveDonate(which));
+    }
+
+    /** 把"保存收款码"的结果交给页面显示提示。 */
+    private void saveResult(int r) {
+        if (web == null) return;
+        web.evaluateJavascript("(window.__saveResult && window.__saveResult(" + r + "))", null);
     }
 
     @Override
